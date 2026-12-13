@@ -1,0 +1,44 @@
+{
+  "archive": "AVP_Blood_Arena_GDD_Rosters_Codex_v0_1.zip",
+  "archive_date": "2026-09-09",
+  "archive_sha256": "545d9f56bd690a02a1e727e74e8168beaa30d0c926c9557f3dc75487446ff2f2",
+  "restored_on": "2026-12-13",
+  "method": "Copie binaire sans réécriture des sept documents de conception sélectionnés. Les fichiers de code et données du pack ne remplacent pas le jeu courant.",
+  "files": [
+    {
+      "path": "docs/bible/original-0.1/01_GAME_DESIGN_COMPLET.md",
+      "sha256": "ddf06884336b5a3a16e985728f649143c8b9d4332d7a6ab5d72e680c35a58145",
+      "size": 49264
+    },
+    {
+      "path": "docs/bible/original-0.1/02_ROSTERS_COMPLETS.md",
+      "sha256": "bcee44afd10a64fbeb21db020476a11b589ab32b6fb47683730748ed93fc1478",
+      "size": 71836
+    },
+    {
+      "path": "docs/bible/original-0.1/04_CATALOGUE_ACTIONS.md",
+      "sha256": "7346e1f244259eb22d9ffd9434984ff27c1b8d00f6f45fd7439a80b3dbfaad88",
+      "size": 21182
+    },
+    {
+      "path": "docs/bible/original-0.1/05_TESTS_ACCEPTATION.md",
+      "sha256": "42f71616cdf62235d89cc6a7074068c5392f3cf568ee5c36792e23acd3e65338",
+      "size": 11960
+    },
+    {
+      "path": "docs/bible/original-0.1/06_SOURCES_ET_CONTINUITE.md",
+      "sha256": "8ad8d4a6e0fa9980015bfe13f4e4c3f4da133e14e74a2d7d288792cb5f3856f4",
+      "size": 4666
+    },
+    {
+      "path": "docs/bible/original-0.1/DECISIONS.md",
+      "sha256": "15b103c533eb11b8c363f8db4234e1f2f4bc76a20540198bca1261a8bfce7c84",
+      "size": 1189
+    },
+    {
+      "path": "docs/bible/original-0.1/IMPLEMENTATION_STATUS.md",
+      "sha256": "4720ad22aba369aab06a3622db058732653d8be03c612e3a5a56ecbe9940a2d2",
+      "size": 794
+    }
+  ]
+}
