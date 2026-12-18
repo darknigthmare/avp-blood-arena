@@ -498,3 +498,28 @@ Migration proposée : écran sélection Legacy/Nexus/Blood, conserver IDs et rou
 ## 56. Audit démarrage, cycle de vie UI et codex runtime
 Relecture fin game.js main : boot charge trois JSON via Promise.all, vérifie HTTP et tableaux, remplit sélecteurs puis lance bridge/index facultatifs en parallèle. Erreur principale désactive startButton ; bouton initial HTML non disabled et listener installé avant boot : risque clic prématuré. Pas de retry ni timeout explicite. Bridge/index vérifient compatibilité SHA si autre déjà chargé, mais validation runtime partielle ; index erreur console seule. Codex reconstruit toutes entrées et DOM à chaque recherche, filtre lowercase sans normalisation accents, pas pagination/virtualisation, groupes distincts (pas déduplication intergroupes), textContent pour champs affichés. Bridge affiche jusqu'à trois références repository/path/blobSha : vérifier autorisation de publication de ces métadonnées, ne pas conclure fuite de secret. Escape ferme modales, espace termine tour hors champs et modales ; show/hide ne gèrent pas focus. Retour menu met match=null sans annuler tâches IA ni réinitialiser commandes ; risque déjà section 54. Aucun test navigateur exécuté.
 Proposition : boot state loading/ready/degraded/error, start verrouillé jusqu'à validation, retry/timeout/abort, données gameplay essentielles séparées des catalogues facultatifs, manifest épinglé, publication atomique bridge/index, diagnostics visibles, index recherche normalisé et pagination, focus et retour menu avec epoch. Tests B01 clic prématuré, B02 HTTP erreur, B03 JSON invalide, B04 timeout/retry, B05 index/bridge mismatch dans deux ordres, B06 catalogue optionnel absent, B07 recherche accent, B08 gros catalogue, B09 texte non interprété HTML, B10 focus Escape, B11 retour menu pendant IA, B12 rechargement sans doublons. Alien_base et Yautja_Base guides inchangés ; aucune nouvelle référence vérifiée. Aucun code, test ou correctif livré.
+
+
+## 57. Inventaire réel des 18 profils sportifs
+Relecture main data/blood-arena.profiles.json et data/alien-base.unified-blood.json. Ordre stats MOB/PV/FOR/AGI/TEC/ARM. V = fragment historique vérifié, P = reconstruction provisoire ; ni V ni P ne certifie asset ou capacité fonctionnelle.
+| ID | Stats | Capacités déclarées | Statut |
+|---|---|---|---|
+| uscm_recruit | 6/7/2/3/2/0 | self_patch | V |
+| hive_praetorian | 4/14/5/2/1/2 | roar | V |
+| hive_gallery | 6/9/4/4/1/0 | pounce,capture | P |
+| yautja_reclaimer | 6/9/3/4/4/1 | net,medkit_yautja | P |
+| yautja_gatekeeper | 5/11/4/3/3/1 | spear,scanner | P |
+| cult_warden | 4/13/4/2/3/2 | barrier | P |
+| cult_voice | 5/9/2/3/5/0 | order | P |
+| cult_resin_worker | 5/9/2/3/4/1 | resin | P |
+| black_lab_red_drone | 6/10/3/3/1/1 | tail_sweep | P |
+| black_lab_red_runner | 7/8/3/5/1/0 | leap | P |
+| penal_scavenger | 6/7/2/3/2/0 | self_patch | P |
+| penal_courier | 7/7/2/4/3/0 | boost_pass | P |
+| penal_brawler | 5/10/4/2/1/1 | tackle | P |
+| penal_saboteur | 6/8/2/3/4/0 | smoke,rifle,salvage | P |
+| penal_medic | 5/8/2/3/3/0 | heal | P |
+| penal_foreman | 5/10/3/3/3/1 | order | P |
+| uscm_pathfinder | 7/8/2/4/3/0 | scanner,smoke | V |
+| uscm_rescuer | 5/9/3/3/4/1 | heal,shotgun | V |
+Couverture USCM 3, hive 2, Yautja 2, cult 3, black_lab 2, penal 6, corporate/bad_blood/synthetics 0 (fallback code). makeRoster prend quatre slots par ordre et répète modulo : penal_medic et penal_foreman non sélectionnés par ce constructeur ; autres factions sous quatre répètent. Sept liens : trois USCM vers faction.uscm, praetorian/warrior/drone/runner vers identités bio correspondantes ; souche rouge non certifiée par lien générique. Onze non résolus : deux Yautja, trois cult, six penal. Aucun héros nommé dans ces 18 profils. Yautja_Base à utiliser pour rattachement espèce/équipement sans assimiler rôles locaux à héros nommés ; Alien_base pour castes et humains, aucune nouvelle référence guide vérifiée. Priorités : sélection roster explicite, quatre profils distincts minimum par faction pour legacy (déficit 18 sur seuil 4, hors fallbacks), préserver six penal, registre capacités individuelles (déclarations ne prouvent pas exécution), profils séparés Nexus/Blood. Aucun code, asset, test ni import livré.
