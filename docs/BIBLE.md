@@ -562,3 +562,29 @@ Relecture ciblée Alien_base docs/canon/ELEMENTS.md, références candidates ret
 - ref.character.ellen-ripley | Ellen Ripley | Alien / Aliens | Tier I / Tier III
 - ref.character.ripley-8 | Ripley 8 | Alien Resurrection | Tier I
 Les identités nommées ne sont pas des profils sportifs ; vérifier variante, rôle, droits et source avant admission. Yautja_Base reste guide pour chasseurs et équipements, aucune nouvelle référence Yautja vérifiée dans cette passe. Tests sélection des six pénaux, roster incomplet, doublon instance, substitution, fallback explicite, sauvegarde et trois moteurs. Aucun profil JSON, asset, code ou test livré.
+
+
+## 60. Roster Yautja cinéma et admission des variantes
+Relecture ciblée Yautja_Base catalog/character.md (403 références toutes catégories de personnages, pas 403 chasseurs). Références candidates et statut du guide :
+- Berserker Predator | yautja-film-berserker | partial
+- Celtic | yautja-film-celtic | partial
+- Chopper | yautja-film-chopper | partial
+- City Hunter | yautja-film-city-hunter | verified
+- Classic Predator | yautja-film-classic | partial
+- Dek | yautja-film-dek | verified
+- Elder / Grayback | yautja-film-elder | verified
+- Elder d’AVP | yautja-film-elder-avp | partial
+- Falconer Predator | yautja-film-falconer | partial
+- Feral Predator | yautja-film-feral | partial
+- Fugitive Predator | yautja-film-fugitive | partial
+- Grendel King | yautja-film-grendel-king | partial
+- Jungle Hunter | yautja-film-jungle-hunter | partial
+- Chasseur du segment aérien | yautja-film-killer-pilot | partial
+- Chasseur du segment japonais | yautja-film-killer-samurai | partial
+- Chasseur du segment viking | yautja-film-killer-viking | partial
+- Kwei | yautja-film-kwei | partial
+- Scar | yautja-film-scar | partial
+- Tracker Predator | yautja-film-tracker | partial
+- Upgrade Predator | yautja-film-upgrade | partial
+- Wolf | yautja-film-wolf | partial
+Conserver désignations de production, aliases et statuts partial/verified ; ne pas assimiler Elder AVP à Grayback, Classic à Jungle Hunter, Upgrade à Super Predator, Grendel King au chasseur viking. Dek et autres candidats : vérifier maturité adulte avant admission combat gore. Rôles sportifs originaux par profil, équipement lié à variante, pas d'invention de capacités canoniques. Lot A Jungle/City/Scar/Wolf, lot B Celtic/Chopper/Classic/Berserker/Tracker/Falconer, lot C Feral/Fugitive/Upgrade/Elders, lot D Killer of Killers/Badlands sous réserve identité et éligibilité. Fiche admission sourceRef, mediaVariant, verification, adultEligibility, rigRef, equipmentRefs, sportRoles, rightsStatus, assetCoverage, testEvidence. Aucun import JSON, asset, code ou test livré. Alien_base reste guide des autres espèces et liens AVP. Les lots sont propositions de production, pas nouveaux profils jouables.
