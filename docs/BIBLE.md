@@ -523,3 +523,28 @@ Relecture main data/blood-arena.profiles.json et data/alien-base.unified-blood.j
 | uscm_pathfinder | 7/8/2/4/3/0 | scanner,smoke | V |
 | uscm_rescuer | 5/9/3/3/4/1 | heal,shotgun | V |
 Couverture USCM 3, hive 2, Yautja 2, cult 3, black_lab 2, penal 6, corporate/bad_blood/synthetics 0 (fallback code). makeRoster prend quatre slots par ordre et répète modulo : penal_medic et penal_foreman non sélectionnés par ce constructeur ; autres factions sous quatre répètent. Sept liens : trois USCM vers faction.uscm, praetorian/warrior/drone/runner vers identités bio correspondantes ; souche rouge non certifiée par lien générique. Onze non résolus : deux Yautja, trois cult, six penal. Aucun héros nommé dans ces 18 profils. Yautja_Base à utiliser pour rattachement espèce/équipement sans assimiler rôles locaux à héros nommés ; Alien_base pour castes et humains, aucune nouvelle référence guide vérifiée. Priorités : sélection roster explicite, quatre profils distincts minimum par faction pour legacy (déficit 18 sur seuil 4, hors fallbacks), préserver six penal, registre capacités individuelles (déclarations ne prouvent pas exécution), profils séparés Nexus/Blood. Aucun code, asset, test ni import livré.
+
+
+## 58. Inventaire des capacités individuelles et migration
+Relecture data/blood-arena.profiles.json main : 20 identifiants distincts, 25 déclarations. Inventaire exact :
+- self_patch : uscm_recruit, penal_scavenger
+- roar : hive_praetorian
+- pounce : hive_gallery
+- capture : hive_gallery
+- net : yautja_reclaimer
+- medkit_yautja : yautja_reclaimer
+- spear : yautja_gatekeeper
+- scanner : yautja_gatekeeper, uscm_pathfinder
+- barrier : cult_warden
+- order : cult_voice, penal_foreman
+- resin : cult_resin_worker
+- tail_sweep : black_lab_red_drone
+- leap : black_lab_red_runner
+- boost_pass : penal_courier
+- tackle : penal_brawler
+- smoke : penal_saboteur, uscm_pathfinder
+- rifle : penal_saboteur
+- salvage : penal_saboteur
+- heal : penal_medic, uscm_rescuer
+- shotgun : uscm_rescuer
+makeRoster conserve uniquement abilities[0] dans ability ; special ne consulte pas ce champ et décide par faction. Ne pas déclarer ces capacités implémentées sur la seule présence des IDs. Proposer registre local versionné, abilityId, sourceRefs, actorRequirements, sportId, phase, targetPolicy, resourceCost, cooldown, effectEvents, animationCue, counterplay, provenance. self_patch/medkit_yautja/heal : soutien distinct ; scanner : perception ; smoke : visibilité réglementée ; net/capture : contrôle borné ; pounce/leap : mobilité ; roar/order : soutien ; spear/rifle/shotgun/tail_sweep/tackle : combat abstrait ; barrier/resin : zone ; boost_pass : sport ; salvage : récupération autorisée. Ces classifications sont propositions, non restauration historique. Préserver les IDs et vérifier sources Alien_base/Yautja_Base avant attribution canonique. Legacy adaptateur PA, Nexus/Blood profils distincts. Tests : capacité secondaire accessible, cible invalide, coût unique, phase protégée, interruption, possession, absence de double effet, fallback inconnu, replay. Correction section 57 : déficit minimum quatre profils distincts par faction = 20 (36 places moins 16 profils utiles au seuil, hors fallbacks), et non 18. Aucun code, asset, test ou nouvelle référence guide livré.
