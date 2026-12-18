@@ -109,3 +109,42 @@ Postes : Striker (marque), Runner (transport), Blocker (protection), Hunter (int
 Fiche joueur : ID stable, entité de référence, continuité, faction, caste/modèle, gabarit, postes, équipement autorisé, capacités, statistiques sportives par moteur, coût, limite, état de santé, fatigue, expérience, réputation, droits et provenance. Budget et plafond de profils lourds configurables ; héros uniques par équipe sauf mode miroir explicite. Progression par expérience sportive et combat séparées ; aucun avantage payant. Réserves, remplacements, recrutement, transferts et récupération entre rencontres. Ruche recrute par caste ; Yautja par clan et rang ; synthétiques par modèle et maintenance ; humains par contrat. Ces économies sont originales.
 ### Animation et tests
 Chaque poste et gabarit doit avoir locomotion, réception, portage, passe, tir, contact, chute, récupération, attaque équipée, célébration et états de blessure. Rejet des combinaisons incompatibles, contrôle du budget, validation des formations, réaffectation IA après perte, remplacements sans duplication, conservation des sauvegardes. Roster historique non restauré ; candidats non certifiés jouables.
+
+
+## 12. Fédération obligatoire Alien_Base / Yautja_Base
+Instruction utilisateur du 18 décembre : utiliser les deux dépôts guides pour toutes les passes suivantes. Sources réellement lues : Alien_base README blob d405c5a, contrat Blood Arena v2 blob 0a56008 ; Yautja_Base README blob 94341e2, docs/INTEGRATION.md blob 9cbfda6, docs/PROJECT_LINKS.md blob 0649afc. Les chiffres sont ceux des documents, pas un recomptage.
+Alien_base : référentiel privé, 652 identités dont 158 cartes, 1679 correspondances, 494 notices hors TCG ; pont Blood Arena existant 7 liens / 11 non résolus. Yautja_Base : 1275 notices, 183 œuvres, 224 sources, 130 correspondances projet, 33 liens Alien_base, 0 actif visuel certifié 1:1. Blood Arena absent des quatre consommateurs initiaux documentés de Yautja_Base.
+### Autorité et déduplication
+Alien_base pilote Alien, castes, synthétiques, USCM, organisations et technologies Alien ; Yautja_Base pilote chasseurs, armes, équipements, culture et variantes Predator. Pour AVP partagé, conserver les deux IDs avec relation qualifiée (same_identity, variant_of, equipment_family, unresolved) et preuve ; jamais fusionner par nom seul. Blood Arena reste propriétaire des stats, rôles, règles sportives, sauvegardes et créations locales. Ne pas importer une fiche privée brute dans le jeu public ; uniquement exports publics approuvés.
+### Première file de références Yautja vérifiées dans PROJECT_LINKS
+| Candidat sportif | ID documentaire existant | Statut source |
+|---|---|---|
+| Jungle Hunter | yautja-film-jungle-hunter | partial |
+| City Hunter | yautja-film-city-hunter | verified |
+| Greyback | yautja-film-elder | verified |
+| Scar | yautja-film-scar | partial |
+| Celtic | yautja-film-celtic | partial |
+| Chopper | yautja-film-chopper | partial |
+| Wolf | yautja-film-wolf | partial |
+| Feral | yautja-film-feral | partial |
+| Berserker | yautja-film-berserker | partial |
+| Dek | yautja-film-dek | verified |
+| Kwei | yautja-film-kwei | partial |
+| Scarface | yautja-game-concrete-scarface | verified |
+| Alpha PHG | yautja-game-phg-class-alpha | verified |
+| Samurai PHG | yautja-game-phg-class-samurai | verified |
+| Viking PHG | yautja-game-phg-class-viking | verified |
+| Ahab | yautja-print-ahab | verified |
+| Enforcer | yautja-print-enforcer | verified |
+| Bad Blood BD | yautja-print-bad-blood | verified |
+| Machiko | yautja-print-machiko | verified |
+Ces 19 références sont des candidats, pas des liens runtime ni des personnages livrés. Machiko est à traiter comme humaine équipée selon source, non comme espèce Yautja.
+Arsenal candidat avec IDs existants : yautja-film-wristblades-1987, yautja-film-plasmacaster-1987, yautja-film-combistick-p2, yautja-film-smart-disc-p2, yautja-film-netgun, yautja-film-dual-plasmacasters-wolf, yautja-film-shield-prey, yautja-film-boltgun-prey, yautja-game-phg-katana, yautja-game-phg-alpha-sickle, yautja-game-phg-battle-axe, yautja-game-phg-war-club, yautja-game-phg-yautja-bow. Ne pas attribuer automatiquement ces armes à tous les chasseurs.
+### Pipeline à réaliser
+1. Préserver les 18 profils historiques et leurs 7 liens existants. Examiner les 11 non résolus sans fabriquer de correspondance.
+2. Proposer un consommateur avp-blood-arena dans Yautja_Base via PR distincte, puis générer un snapshot yautja-base/snapshot-v1 épinglé à un commit et vérifié par dataset_sha256. Ne pas prétendre que la commande --consumer avp-blood-arena fonctionne avant création du consommateur.
+3. Conserver les exports Alien_base existants et utiliser les scripts export-blood-arena-public.mjs et export-blood-arena-registry.mjs après validation privée. Exclure les cartes TCG du registre hors TCG.
+4. Adaptateur local en lecture seule : resolveLocal, recherche par ID, variantes et statut ; manifeste source/commit/hash/date, delta d'IDs, aucun écrasement des saves. Codex distingue Alien, Yautja, AVP partagé, original, recherche, jouable et fidélité visuelle.
+5. Pour chaque asset : vérifier œuvre, modèle, équipement, références visuelles, droits, animation, validation 1:1 séparée. Réutiliser les assets des autres jeux seulement après contrôle de provenance, compatibilité et droits.
+6. Tests : offline, ID inconnu, doublons, relation ambiguë, absence de secrets, compatibilité des saves, aucun déblocage implicite, intégrité des exports et séparation stats sportives/canon.
+Cette passe documente le contrat et les références candidates ; aucun snapshot nouveau, consommateur central, asset ou runtime n'a été installé. Les deux bases centrales restent inchangées.
