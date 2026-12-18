@@ -280,3 +280,29 @@ Guide consulté : Alien_base docs/canon/ELEMENTS.md, section weapon (extrait). I
 | Earth | ref.weapon.earth-ksg-al, ref.weapon.earth-mcs-x | corporations distinctes |
 Ne pas fusionner M41A, MK2, M41A2 et F44AA ; variantes de média distinctes. Les notices primary_verified ou secondary_documented ne certifient pas les assets. Les références Earth et Romulus ne reçoivent pas de tier inventé. Yautja_Base reste autorité des armes Predator ; les notices Alien_base de crossover nécessitent relation explicite, pas doublon.
 Adaptation sportive : équipement de soutien, interruption, protection, contrôle de zone selon règles ; ressources et récupération abstraites ; portage du Nexus et équipement lourd compatibles seulement si animation et règlement validés. Classes candidates Marine, Gunner, Scout, Technician, Medic, Security, Civilian Survivor, Mercenary, Synthetic. Les armes ne sont pas universellement disponibles à tous les personnages. P1 sélectionner un kit humain minimal, P2 variantes films et jeux, P3 romans/manuels et équipements rares. QA selon section 24, plus provenance par média et contrôle d'export privé. Aucun asset, snapshot ou code livré.
+
+
+## 26. Organisations humaines et franchises spécialisées
+Guide consulté : Alien_base docs/canon/ELEMENTS.md, notices organization. Les équipes sportives sont originales ; une organisation documentée n'est pas nécessairement une force armée. Les neuf factions historiques restent intactes, les nouvelles équipes sont d'abord des sous-franchises.
+| Organisation | ID documentaire | Adaptation sportive candidate |
+|---|---|---|
+| Commandos WY | ref.organization.alien3-wy-commandos | sécurité lourde |
+| CMISRS | ref.organization.cmisrs | reconnaissance |
+| Colonial Marshal Bureau | ref.organization.colonial-marshal-bureau | défense |
+| Jackals | ref.organization.jackals | équipe militaire élite |
+| God's Hammer | ref.organization.gods-hammer | Royal Marines |
+| Prodigy | ref.organization.earth-prodigy-corporation | technologie |
+| Dynamic | ref.organization.earth-dynamic | franchise corporate originale |
+| Lynch | ref.organization.earth-lynch | franchise corporate originale |
+| Threshold | ref.organization.earth-threshold | franchise corporate originale |
+| Bionational | ref.organization.bionational | équipe expérimentale originale |
+| Chigusa | ref.organization.chigusa-avp-comic | colons et sécurité |
+| Gemini | ref.organization.gemini-exoplanet-solutions | techniciens |
+| Kelland Mining | ref.organization.kelland-mining | travailleurs et équipement industriel |
+| Mondo Pest | ref.organization.mondo-pest-company | exterminateurs |
+| Darwin Era | ref.organization.darwin-era | variante culte |
+| Grant Corporation | ref.organization.grant-corporation | franchise corporate originale |
+| MedTech | ref.organization.medtech-corporation | soutien expérimental original |
+| Neo-pharm | ref.organization.neo-pharm-genocide | franchise expérimentale originale |
+Ne pas inventer d'uniforme officiel, arsenal ou doctrine pour les organisations dont la fiche ne les atteste pas. Lost Boys (ref.organization.earth-lost-boys) reste référence documentaire hors roster combattant standard ; aucun personnage enfant ou à identité enfantine dans le roster gore. Les références hors continuité Alien, notamment Terminator, ne sont pas importées automatiquement. Yautja_Base reste guide pour clans et crossovers AVP.
+Contrat franchise : id local, parentFaction, sourceRefs, continuity, rosterEligibility, adultCombatEligibility, uniformRefs, equipmentWhitelist, stadiumRefs, teamColors, tacticalProfile, sportFormats, unlockPolicy, assetStatus. P1 variantes des factions existantes ; P2 franchises documentées et rosters adultes ; P3 ligues corporatives et campagnes. QA : aucune confusion organisation/espèce, aucun doublon, aucune arme attribuée sans preuve ou label original, sauvegardes compatibles, équilibre des deux sports. Aucun asset, snapshot ou code livré.
