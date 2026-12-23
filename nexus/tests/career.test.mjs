@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import * as C from '../src/career.js'; import * as S from '../src/story.js'; import { createMatch, grid, apply } from '../src/engine.js'; import { think } from '../src/ai.js'; import { W } from '../src/data.js'; import { play } from './sim.mjs';
 
 test('trois saisons complètes se jouent jusqu’au titre, chacun rencontrant chacun', () => {
-  const c = C.newCareer('nac', 'Essai', 12, true); assert.equal(new Set(c.roster.map(r => r.name)).size, c.roster.length);
+  const c = C.newCareer('hive', 'Essai', 12, true); assert.equal(new Set(c.roster.map(r => r.name)).size, c.roster.length);
   for (let k = 0; k < 3; k++) {
     const seen = new Set(); while (c.stage !== 'done') {
       const f = C.fixtures(c), m = C.myMatch(c); if (c.stage === 'league') f.forEach(x => seen.add([...x].sort().join()));
@@ -14,7 +14,7 @@ test('trois saisons complètes se jouent jusqu’au titre, chacun rencontrant ch
   assert.deepEqual(C.parseSave(JSON.stringify({ v: 2, career: c })).career, JSON.parse(JSON.stringify(c)));
 });
 test('un import altéré est refusé', () => {
-  const c = C.newCareer('hal', '', 1); for (const t of ['{', '{"v":9}', JSON.stringify({ v: 2, career: { ...c, fac: 'zzz' } }), JSON.stringify({ v: 2, career: { ...c, roster: [{ key: 'myc_mere' }] } })]) assert.throws(() => C.parseSave(t));
+  const c = C.newCareer('uscm', '', 1); for (const t of ['{', '{"v":9}', JSON.stringify({ v: 2, career: { ...c, fac: 'zzz' } }), JSON.stringify({ v: 2, career: { ...c, roster: [{ key: 'cult_voice' }] } })]) assert.throws(() => C.parseSave(t));
 });
 test('récit : trois campagnes de douze missions, contrats, décisions, Chroniques', () => {
   for (const [id, c] of Object.entries(S.CAMPAIGNS)) {
@@ -33,11 +33,11 @@ test('missions jouées de bout en bout par l’ordinateur', () => {
   for (const [id, c] of Object.entries(S.CAMPAIGNS)) for (const [n, x] of c.missions.entries()) { if (n % 3 !== (id.length % 3)) continue; const k = S.newCamp(id, c.facs[0]), { s } = play(S.missionCfg(k, x, 11 + n)); assert.equal(s.phase, 'end'); S.closeMission(k, s, null); assert.ok(k.cash > 40); }
 });
 test('club : équipement, contrat, visiteurs, intersaison, départage direct', () => {
-  const c = C.newCareer('ard', '', 5); c.cash = 900; const u = c.roster[0].uid; assert.equal(C.equip(c, u, 'boots'), null); assert.match(C.equip(c, u, 'cell'), /indisponible/); c.infra.arm = 2; assert.equal(C.equip(c, u, 'cell'), null); assert.equal(C.equip(c, u, 'plate'), null); assert.deepEqual(c.roster[0].eq, ['cell', 'plate']);
+  const c = C.newCareer('yautja', '', 5); c.cash = 900; const u = c.roster[0].uid; assert.equal(C.equip(c, u, 'boots'), null); assert.match(C.equip(c, u, 'cell'), /indisponible/); c.infra.arm = 2; assert.equal(C.equip(c, u, 'cell'), null); assert.equal(C.equip(c, u, 'plate'), null); assert.deepEqual(c.roster[0].eq, ['cell', 'plate']);
   assert.ok(createMatch(C.matchCfg(c, C.myMatch(c))).units.some(q => q.eq.length === 2));
   for (let d = 0; d < 7; d++) { c.day = d; for (const n of [0, 1]) { const z = structuredClone(c); if (C.visitOf(z)) { C.visit(z, n); assert.ok(z.news[0].length > 5 && z.cash >= 0); assert.equal(C.visitOf(z), null); } } } c.day = 0;
   c.roster.forEach(r => { r.xp = 60; }); assert.match(C.nextSeason(c), /Budget/);
-  const d = C.newCareer('hal', '', 6); d.teams[1].pts = d.teams[2].pts = 9; d.teams[1].dif = 6; d.results.push({ stage: 'league', m: [1, 2], g: [0, 3], w: 1 }); assert.deepEqual(C.table(d).slice(0, 2).map(t => t.i), [2, 1]);
+  const d = C.newCareer('uscm', '', 6); d.teams[1].pts = d.teams[2].pts = 9; d.teams[1].dif = 6; d.results.push({ stage: 'league', m: [1, 2], g: [0, 3], w: 1 }); assert.deepEqual(C.table(d).slice(0, 2).map(t => t.i), [2, 1]);
   assert.equal(C.parseSave(JSON.stringify({ v: 1, career: { ...d, lots: undefined, ev: undefined } })).v, C.SAVE_V);
 });
 test('chaque mission, contrat et Chronique se gagne face à un adversaire passif', { timeout: 240000 }, () => {

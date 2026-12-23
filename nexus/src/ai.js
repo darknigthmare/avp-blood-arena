@@ -28,7 +28,7 @@ export function value(s, t, coach) {
   if (want('kos')) { const low = Math.min(...s.units.filter(u => u.on && u.team === 1).map(u => u.hp)); v += sg * (60 * s.stats[0].ko - 5 * (low < 99 ? low : 0)); for (const a of s.units) if (a.on && a.team === 0) v -= sg * 1.5 * Math.min(24, ...s.units.filter(u => u.on && u.team === 1).map(u => dist(a, u) + u.hp * .3)); }
   if (want('beast')) { v += sg * 90 * s.mis.beast; for (const o of s.objs) if (o.t === 'beast') { v -= sg * o.hp * 4; for (const a of s.units) if (a.on && a.team === 0) v += sg * Math.max(0, 20 - dist(a, o)) * 1.2; } }
   for (const o of s.objs) if (o.t === 'relay' || o.t === 'cage' || o.t === 'data') { let q = 99; for (const a of s.units) if (a.on && a.team === 0) q = Math.min(q, dist(a, o)); v -= sg * Math.min(24, q) * 1.5; }
-  for (const o of s.objs) if (o.t === 'beast' || o.t === 'larva') v -= o.hp * .5; else if (o.t === 'relay' || o.t === 'cage') v += (t ? 1 : -1) * o.hp * 3; else if (o.t === 'data') v += (t ? 1 : -1) * 14;
+  for (const o of s.objs) if (o.t === 'larva' && o.team >= 0) { let q = 9; for (const a of s.units) if (a.on && a.team !== o.team && !a.snare) q = Math.min(q, dist(a, o)); v += (o.team === t ? 1 : -1) * (7 - q * .7); } else if (o.t === 'beast' || o.t === 'larva') v -= o.hp * .5; else if (o.t === 'relay' || o.t === 'cage') v += (t ? 1 : -1) * o.hp * 3; else if (o.t === 'data') v += (t ? 1 : -1) * 14;
   if (want('exit')) { v += (t ? -1 : 1) * 110 * s.mis.out; for (const u of s.units) if (u.on && u.team === 0) v += (t ? -1 : 1) * (24 - Math.min(24, toGoal(s, 0, u))) * 3; }
   const n = s.nexus, h = n.h != null ? unit(s, n.h) : null;
   for (const u of s.units) {
@@ -86,7 +86,7 @@ function options(s, u, wide) {
   const list = [];
   for (const a of acts(u)) {
     if (whyNot(s, u, a)) continue; const ts = targets(s, u, a);
-    if (ts.length > wide && ['move', 'leap', 'sprint', 'smoke', 'deploy'].includes(ACTIONS[a].kind)) {
+    if (ts.length > wide && ['move', 'leap', 'sprint', 'smoke', 'deploy', 'hug'].includes(ACTIONS[a].kind)) {
       const n = s.nexus, h = n.h != null ? unit(s, n.h) : null, mine = h === u;
       const own = side(s, u.team) > 0 ? 0 : W - 1; // coupe grossière avant évaluation complète
       const key = c => mine ? toGoal(s, u.team, c) : h && h.team !== u.team ? dist(c, h) + .15 * Math.abs(c.x - (h.x + own) / 2) : h ? Math.abs(dist(c, h) - 2) + .1 * toGoal(s, u.team, c) : dist(c, n);

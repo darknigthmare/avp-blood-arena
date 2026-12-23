@@ -1,6 +1,6 @@
 // Moteur de règles déterministe : aucun DOM, aucun temps réel, aucun Math.random.
 import { W, H, ACTIONS, COMMON, UNITS, FAC, ARENA, EXPRESS_GRID, EQUIP } from './data.js';
-export const RULESET = 'nexus-2';
+export const RULESET = 'nexus-3';
 export const RULES = { half: 6, slams: 2, kickX: 8, carrier: 65, mate: 10, sprint: 3, margin: 3, extra: 2, pairs: 2, shots: 5 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -18,15 +18,15 @@ export const eq = (u, k) => u.eq.includes(k);
 // Un nœud = une case et sa couche : 0 sol, 1 rampe, 2 passerelle (tableau grid.lv, absent si l'arène est plate).
 export const grid = s => s.m ? EXPRESS_GRID : ARENA[s.arena].grid;
 export const level = (s, x, y) => grid(s).lv?.[y * W + x] || 0;
-const climber = (s, u) => def(u).species === 'nacre' && s.nexus.h !== u.id; // les murs sont une route de la Nacre, jamais du porteur
+const climber = (s, u) => def(u).species === 'xenomorph' && s.nexus.h !== u.id; // les murs sont une route des Xénomorphes, jamais du porteur
 /** Connexion entre deux cases voisines : une couche d'écart au plus, sauf grimpeur. */
 export const linked = (g, a, b, climb) => !g.lv || climb || (Math.abs(g.lv[a] - g.lv[b]) <= 1 && Math.abs(g.lv[a] - g.lv[((b / W) | 0) * W + a % W]) <= 1 && Math.abs(g.lv[a] - g.lv[((a / W) | 0) * W + b % W]) <= 1);
 export const at = (s, x, y) => s.units.find(u => u.on && u.x === x && u.y === y);
 export const unit = (s, id) => s.units.find(u => u.id === id);
 export const side = (s, t) => (t === 0) === (s.half % 2 === 1) ? 1 : -1; // sens d'attaque
 export const isGoal = (s, t, x, y) => y >= 5 && y <= 8 && x === (side(s, t) > 0 ? W - 1 - s.m : s.m);
-export const acts = u => [...COMMON, ...def(u).acts, ...(def(u).acts.includes('sentry') ? ['sentryfire'] : []), ...u.eq.flatMap(k => EQUIP[k].act && !def(u).acts.includes(EQUIP[k].act) ? [EQUIP[k].act] : [])];
-export const maxEnergy = u => def(u).species === 'ardean' ? (pas(u, 'cooling') ? 4 : 3) + (eq(u, 'cell') ? 1 : 0) : 0;
+export const acts = u => [...COMMON, ...def(u).acts, ...(def(u).acts.includes('sentry') ? ['sentryfire'] : []), ...(def(u).acts.includes('spawn') ? ['hug'] : []), ...u.eq.flatMap(k => EQUIP[k].act && !def(u).acts.includes(EQUIP[k].act) ? [EQUIP[k].act] : [])];
+export const maxEnergy = u => def(u).species === 'yautja' ? (pas(u, 'cooling') ? 4 : 3) + (eq(u, 'cell') ? 1 : 0) : 0;
 export const energy = (s, u) => s.active === u.id ? u.en : Math.min(maxEnergy(u), u.en + 1);
 const ap = (s, u) => s.active === u.id ? u.ap : Math.max(1, 2 - (u.dis ? 1 : 0));
 
@@ -61,13 +61,14 @@ export function hash(s) {
 }
 
 export const cost = list => list.reduce((n, r) => n + UNITS[r.key].cost + 15 * (r.sk?.length || 0) + (r.eq || []).reduce((k, e) => k + EQUIP[e].cost, 0), 0);
-export function rosterError(list, budget = 1000, stars = 0) {
+export function rosterError(list, budget = 1000, stars = 0, pve = false) {
   if (list.length < 7 || list.length > 12) return 'Il faut 7 à 12 unités.';
   const f = UNITS[list[0].key]?.fac, n = {};
   for (const r of list) {
     const d = UNITS[r.key];
     if (!d) return 'Profil inconnu : ' + r.key;
-    if (d.star && --stars < 0) return 'Les Légendes ne jouent ni en ligue ni en campagne.';
+    if (d.pve && !pve) return `${d.name} : réservé aux scénarios.`;
+    if (d.star && --stars < 0) return 'Les Stars ne jouent ni en ligue ni en campagne.';
     if (d.fac !== f) return 'Une seule faction par effectif.';
     const q = r.eq || []; if (q.length > 2 || q.some(e => !EQUIP[e]) || (q.length === 2 && EQUIP[q[0]].slot === EQUIP[q[1]].slot)) return 'Un équipement utilitaire et un défensif au maximum.';
     if ((n[r.key] = (n[r.key] || 0) + 1) > d.limit) return `Limite dépassée : ${d.name} (${d.limit}).`;
@@ -85,7 +86,7 @@ export function createMatch(cfg) {
     stats: [0, 1].map(() => ({ goals: 0, ko: 0, dmg: 0, passes: 0, inter: 0, shots: 0, hold: 0 })) };
   if (!ARENA[s.arena]) throw Error('Arène inconnue : ' + s.arena);
   cfg.teams.forEach((t, ti) => {
-    const err = rosterError(t.roster, 0, cfg.stars ? 1 : 0); if (err) throw Error(err);
+    const err = rosterError(t.roster, 0, cfg.stars ? 1 : 0, !!cfg.scn); if (err) throw Error(err);
     t.roster.forEach((r, i) => {
       const d = UNITS[r.key], u = { id: ti * 100 + i, team: ti, key: r.key, name: r.name || d.name, uid: r.uid ?? i, sk: r.sk || [], eq: r.eq || [], eqR: 0, plR: 0, safe: false, held: !!r.held, tgt: false, hp: d.hp, x: -1, y: -1, on: false, out: false,
         prone: false, snare: false, imm: 0, supp: false, dis: false, guard: false, react: false, ap: 2, moved: false, sprinted: false, off: false, struck: false, acted: false,
@@ -149,14 +150,24 @@ function newRound(s, ev = []) {
   if (!s.units.some(u => u.on && u.team === s.turn)) s.turn = 1 - s.turn;
 }
 
-// ---------- Monde neutre : dangers annoncés, colosse, nuées, renforts ----------
+// ---------- Monde neutre : dangers annoncés, Reine (`beast`), Facehuggers (`larva`), renforts ----------
 const NEUTRAL = -1;
 const near = (s, c, want = () => true) => { // case de sol libre la plus proche, ordre stable
   const o = occ(s), g = grid(s), q = [I(c.x, c.y)], seen = new Set(q);
   for (const i of q) { const p = { x: i % W, y: (i / W) | 0 }; if (!o[i] && !g.lv?.[i] && !(s.nexus.h == null && s.nexus.x === p.x && s.nexus.y === p.y) && want(p)) return p; for (const [dx, dy] of DIRS) { const x = p.x + dx, y = p.y + dy; if (inb(x, y) && g[I(x, y)] !== 3 && !seen.has(I(x, y))) { seen.add(I(x, y)); q.push(I(x, y)); } } }
   return { x: 11, y: 0 };
 };
-function addBeast(s) { const p = near(s, { x: 11, y: 1 }); s.objs.push({ t: 'beast', team: NEUTRAL, ...p, hp: 26, keep: true }); return p; }
+const HUG = 60, host = u => ['human', 'yautja'].includes(def(u).species) && !u.snare && !u.imm; // ni Xénomorphe ni synthétique : pas d'hôte
+/** Cases atteignables par un Facehugger : quatre au plus, au sol, jamais à travers un occupant. */
+function crawl(s, o, n = 4) {
+  const O = occ(s), lv = grid(s).lv, q = [[o.x, o.y, 0]], out = new Map(), seen = new Set([I(o.x, o.y)]);
+  for (const [x, y, k] of q) if (k < n) for (const [dx, dy] of DIRS) { const a = x + dx, b = y + dy, i = inb(a, b) ? I(a, b) : -1; if (i < 0 || seen.has(i) || O[i] || lv?.[i] || (dx && dy && (O[I(a, y)] || O[I(x, b)])) || (s.nexus.h == null && s.nexus.x === a && s.nexus.y === b)) continue; seen.add(i); out.set(i, k + 1); q.push([a, b, k + 1]); }
+  return out;
+}
+/** L'étreinte entrave sans dégâts ; réussie ou non, le jeton est retiré. */
+function hug(s, ev, o, t, ok) { s.objs.splice(s.objs.indexOf(o), 1); ev.push({ e: 'bite', x: o.x, y: o.y, u: t.id, ok }); if (ok) snare(ev, t); }
+const token = (s, u) => s.objs.find(o => o.t === 'larva' && o.by === u.id);
+function addBeast(s) { const p = near(s, { x: 11, y: 1 }); s.objs.push({ t: 'beast', team: NEUTRAL, ...p, hp: 30, keep: true }); return p; }
 const zone = (x, y, r, k) => { const l = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (inb(x + i, y + j)) l.push({ x: x + i, y: y + j, r, k }); return l; };
 /** Début de round : ce qui était annoncé frappe, puis le suivant est annoncé. L'aléa n'est jamais tiré dans une simulation d'IA. */
 function world(s, ev) {
@@ -167,16 +178,14 @@ function world(s, ev) {
       const cells = live.filter(h => h.k === k), b = s.objs.find(o => o.t === 'beast'); if (k === 'beast' && !b) continue;
       if (k === 'beast') { const c = cells[cells.length >> 1], from = { x: b.x, y: b.y }; Object.assign(b, near(s, c)); ev.push({ e: 'beast', path: [from, { x: b.x, y: b.y }] }); }
       ev.push({ e: 'hazard', k, cells: cells.map(({ x, y }) => ({ x, y })) });
-      for (const u of s.units) if (u.on && cells.some(c => c.x === u.x && c.y === u.y)) { hurt(s, ev, u, 3, { env: 1 }); if (u.on) fall(s, ev, u); }
+      for (const u of s.units) if (u.on && cells.some(c => c.x === u.x && c.y === u.y)) { hurt(s, ev, u, k === 'beast' ? 6 - def(u).ar : 3, { env: 1 }); if (u.on) fall(s, ev, u); }
     }
   }
-  for (const o of s.objs.filter(o => o.t === 'larva')) { // nuée : quatre pas vers l'unité la plus proche, puis morsure
-    const goal = s.units.filter(u => u.on && level(s, u.x, u.y) < 2).sort((a, b) => dist(a, o) - dist(b, o) || a.id - b.id)[0]; if (!goal) continue;
-    const from = { x: o.x, y: o.y }; for (let k = 0; k < 4 && dist(o, goal) > 1; k++) {
-      const O = occ(s), c = DIRS.map(([dx, dy]) => ({ x: o.x + dx, y: o.y + dy, dx, dy })).filter(c => inb(c.x, c.y) && !O[I(c.x, c.y)] && !grid(s).lv?.[I(c.x, c.y)] && !(c.dx && c.dy && (O[I(c.x, o.y)] || O[I(o.x, c.y)])) && !(s.nexus.h == null && s.nexus.x === c.x && s.nexus.y === c.y)).sort((a, b) => Math.hypot(a.x - goal.x, a.y - goal.y) - Math.hypot(b.x - goal.x, b.y - goal.y))[0];
-      if (!c || dist(c, goal) > dist(o, goal)) break; o.x = c.x; o.y = c.y;
-    }
-    ev.push({ e: 'crawl', path: [from, { x: o.x, y: o.y }] }); if (dist(o, goal) <= 1) { ev.push({ e: 'bite', x: o.x, y: o.y, u: goal.id }); hurt(s, ev, goal, 1, { env: 1 }); }
+  for (const o of s.objs.filter(o => o.t === 'larva' && o.team === NEUTRAL)) { // Facehugger libre : quatre cases vers l'hôte le plus proche, puis étreinte
+    const goal = s.units.filter(u => u.on && host(u) && level(s, u.x, u.y) < 2).sort((a, b) => dist(a, o) - dist(b, o) || a.id - b.id)[0]; if (!goal) continue;
+    const from = { x: o.x, y: o.y }, best = [...crawl(s, o)].map(([i, n]) => ({ x: i % W, y: (i / W) | 0, n })).sort((a, b) => dist(a, goal) - dist(b, goal) || a.n - b.n || a.y - b.y || a.x - b.x)[0];
+    if (best && dist(best, goal) < dist(o, goal)) { o.x = best.x; o.y = best.y; } ev.push({ e: 'crawl', path: [from, { x: o.x, y: o.y }] });
+    if (dist(o, goal) <= 1) hug(s, ev, o, goal, s.sim || rng(s) < HUG / 100);
   }
   if (S?.reinf?.includes(s.round)) { const u = s.units.find(u => u.team === 1 && !u.on && !u.out && !u.held); if (u) { const p = near(s, { x: side(s, 1) > 0 ? 1 : W - 2, y: 6 }); Object.assign(u, { on: true, acted: false, prone: false, snare: false, ...p }); ev.push({ e: 'arrive', u: u.id }); } }
   if (S?.beastAt === s.round && !s.objs.some(o => o.t === 'beast')) { const p = addBeast(s); ev.push({ e: 'beast', path: [p, p], spawn: 1 }); }
@@ -187,7 +196,7 @@ function world(s, ev) {
   }
   if (s.sim) return;
   if (C?.haz || S?.haz) { const y = Math.floor(rng(s) * H), x = 8 + Math.floor(rng(s) * 8); if (rng(s) < .5) for (let i = 7; i <= 16; i++) s.haz.push({ x: i, y, r: s.round + 1, k: 'line' }); else s.haz.push(...zone(x, y, s.round + 1, 'blast')); }
-  if ((C?.swarm || S?.swarm) && s.round % 2 === 0 && s.objs.filter(o => o.t === 'larva').length < 6) for (const y of [0, H - 1]) { const p = near(s, { x: 8 + Math.floor(rng(s) * 8), y }); s.objs.push({ t: 'larva', team: NEUTRAL, ...p, hp: 2 }); ev.push({ e: 'spawn', ...p }); }
+  if ((C?.swarm || S?.swarm) && s.round % 2 === 0 && s.objs.filter(o => o.t === 'larva').length < 6) for (const y of [0, H - 1]) { const p = near(s, { x: 8 + Math.floor(rng(s) * 8), y }); s.objs.push({ t: 'larva', team: NEUTRAL, ...p, hp: 1 }); ev.push({ e: 'spawn', ...p }); }
   if (s.haz.length) ev.push({ e: 'warn' });
 }
 // ---------- Objectifs de mission ----------
@@ -199,7 +208,7 @@ export const GOALS = {
   concede: n => [n ? `Encaisser au plus ${n} dépôt` : 'N’encaisser aucun dépôt', s => s.stats[1].goals <= n], alive: n => [`Finir avec ${n} unités sur le terrain`, s => s.units.filter(u => u.team === 0 && u.on).length >= n],
   data: n => [`Collecter ${n} archives sur le terrain`, s => s.mis.data >= n], exit: n => [`Évacuer ${n} unités par le but adverse`, s => s.mis.out >= n],
   free: () => ['Briser la cage et libérer le captif', s => s.mis.free > 0], relay: n => [`Détruire ${n > 1 ? n + ' relais' : 'le relais'}`, s => s.mis.relay >= n],
-  target: () => ['Mettre la cible désignée hors combat', s => s.units.some(u => u.tgt && u.out)], beast: () => ['Abattre le colosse', s => s.mis.beast > 0],
+  target: () => ['Mettre la cible désignée hors combat', s => s.units.some(u => u.tgt && u.out)], beast: () => ['Abattre la Reine', s => s.mis.beast > 0],
 };
 export const goalList = scn => scn.goal.map(([k, n]) => { const [txt, f] = GOALS[k](n); return { k, txt, f }; });
 export const goalMet = s => goalList(s.scn).every(g => g.f(s));
@@ -250,7 +259,7 @@ function paths(s, u, max) {
   for (const e of s.units) if (e.team !== u.team && threat(e)) for (const [dx, dy] of DIRS) {
     const x = e.x + dx, y = e.y + dy; if (inb(x, y) && touch(g, e, { x, y })) mark[I(x, y)] = 1;
   }
-  if (def(u).species !== 'nacre') for (const p of s.pools) bad[I(p.x, p.y)] = 1;
+  if (def(u).species !== 'xenomorph') for (const p of s.pools) bad[I(p.x, p.y)] = 1;
   for (const b of s.objs) if (b.t === 'trap' && b.team !== u.team) bad[I(b.x, b.y)] = 1;
   for (const safe of [true, false]) {
     const par = new Int16Array(n).fill(-2), d = new Uint8Array(n), q = [I(u.x, u.y)]; par[q[0]] = -1;
@@ -304,7 +313,7 @@ function shootP(s, u, t, act, from = u) {
   const smoke = s.smokes.some(z => [...l, I(from.x, from.y), I(t.x, t.y)].some(i => dist(z, { x: i % W, y: (i / W) | 0 }) <= 1));
   let far = 5 * Math.max(0, dd - 3); if (pas(u, 'ranger')) far = Math.max(0, far - 5);
   return pack([['Base', 65], ['TEC/AGI', 5 * (def(u).t - (t.key ? def(t).a : 0))], ['Distance', -far], ['Couverture', low && !act.nocover ? -20 : 0], ['Fumée', smoke ? -15 : 0],
-    ['Voile', t.veil && t.scan !== s.round && dd >= 3 ? -15 : 0], ['Parapet', lv(t) === 2 && lv(from) < 2 ? -10 : 0], ['Contact', act.close && dd === 1 ? act.close : 0], ['Équilibre', act === ACTIONS.chakram && pas(u, 'chakramtech') ? 5 : 0]], 10, 95);
+    ['Camouflage', t.veil && t.scan !== s.round && dd >= 3 ? -15 : 0], ['Parapet', lv(t) === 2 && lv(from) < 2 ? -10 : 0], ['Contact', act.close && dd === 1 ? act.close : 0], ['Équilibre', act === ACTIONS.chakram && pas(u, 'chakramtech') ? 5 : 0]], 10, 95);
 }
 const nm = (s, u) => Math.min(2, marks(s, u.team, u.x, u.y).length);
 const helped = (s, u) => u.order === s.round ? 10 : 0;
@@ -407,11 +416,13 @@ export function whyNot(s, u, a) {
     case 'score': return !has ? 'Ne porte pas le Nexus.' : u.snare ? 'Entravé.' : !isGoal(s, u.team, u.x, u.y) ? 'Hors du but adverse.' : u.team === 0 && s.objs.some(o => o.t === 'relay') ? 'But verrouillé : détruire le relais.' : u.team === 0 && s.scn?.hold >= s.round ? `But fermé jusqu’au round ${s.scn.hold + 1}.` : null;
     case 'exit': return u.team || !s.scn?.goal.some(([k]) => k === 'exit') ? 'Aucune évacuation ici.' : !isGoal(s, 0, u.x, u.y) ? 'Hors du sas (but adverse).' : s.scn.hold >= s.round ? `Sas fermé jusqu’au round ${s.scn.hold + 1}.` : s.objs.some(o => o.t === 'relay') ? 'Sas verrouillé : détruire le relais.' : null;
     case 'guard': return u.snare ? 'Entravé.' : u.guard ? 'Déjà en garde.' : null;
-    case 'veil': return has ? 'Interdit avec le Nexus.' : u.veil ? 'Déjà voilé.' : null;
+    case 'veil': return has ? 'Interdit avec le Nexus.' : u.veil ? 'Déjà camouflé.' : null;
     case 'leap': case 'pounce': return has ? 'Interdit avec le Nexus.' : null;
     case 'patch': return u.hp >= def(u).hp ? 'PV au maximum.' : null;
     case 'salvage': return u.ch.scatter >= ACTIONS.scatter.ch ? 'Réserve pleine.' : null;
-    case 'sentryfire': return !u.ch.sentryfire ? 'Tourelle vide.' : s.objs.some(b => b.t === 'sentry' && b.team === u.team) ? null : 'Aucune tourelle.';
+    case 'sentryfire': return !u.ch.sentryfire ? 'Sentinelle vide.' : s.objs.some(b => b.t === 'sentry' && b.team === u.team) ? null : 'Aucune sentinelle.';
+    case 'spawn': return s.scn ? null : 'Scénario seulement.';
+    case 'hug': return token(s, u) ? null : 'Aucun Facehugger.';
     case 'deploy': return s.objs.filter(b => b.t === c.obj && b.team === u.team).length >= c.max ? 'Maximum déployé.' : null;
   }
   return null;
@@ -430,6 +441,10 @@ function aim(s, u, a, x, y) {
     if (!t || t.team === u.team) return 'Cible ennemie requise.';
     return dist(from, t) > r ? 'Hors de portée.' : !los(s, from, t) ? 'Ligne de vue bloquée.' : { t, from };
   }
+  if (c.kind === 'hug') {
+    const o = token(s, u); if (t && t.team !== u.team) return dist(o, t) > 1 ? 'Le Facehugger est trop loin.' : host(t) ? { t, o } : 'Pas un hôte.';
+    return crawl(s, o).has(I(x, y)) ? { o } : 'Case inaccessible.';
+  }
   if (d > r) return 'Hors de portée.';
   if (d === 0 && !c.orself) return 'Cible invalide.';
   if (c.kind === 'leap') return !free(s, x, y) ? 'Case occupée.' : los(s, u, cell) ? {} : 'Trajectoire bloquée.';
@@ -446,20 +461,20 @@ function aim(s, u, a, x, y) {
     if (!t || t.team === u.team) return 'Cible ennemie requise.';
     if (melee && d === 1 && !touch(grid(s), u, t)) return 'Contact bloqué.';
     if (!los(s, u, t)) return 'Ligne de vue bloquée.';
-    if (c.caustic && def(t).species === 'nacre') return 'Cible immunisée.';
+    if (c.caustic && def(t).species === 'xenomorph') return 'Cible immunisée.';
     if ((c.kind === 'snare' || c.mode === 'snare') && (t.snare || t.imm)) return t.snare ? 'Déjà entravée.' : 'Immunisée à l’entrave.';
-    if (c.kind === 'bellow' && (def(t).species === 'auto' || pas(t, 'steady') || t.supp)) return 'Sans effet sur cette cible.';
+    if (c.kind === 'bellow' && (def(t).species === 'synthetic' || pas(t, 'steady') || t.supp)) return 'Sans effet sur cette cible.';
     if (c.mode === 'down' && t.prone) return 'Déjà au sol.';
     if (c.kind === 'pounce') { const l = landing(s, u, t); return l ? { t, l } : 'Aucune case de réception.'; }
     if (c.kind === 'charge') { const run = chargeRun(s, u, t); return run ? { t, run } : 'Ligne droite de 2 à 4 cases requise.'; }
     return { t };
   }
   if (c.kind === 'duel') return t && t.team !== u.team ? { t } : 'Cible ennemie requise.';
-  if (c.objs && b && b.team === u.team && b.t === 'sentry') return b.hp < 4 ? { b } : 'Tourelle intacte.';
+  if (c.objs && b && b.team === u.team && b.t === 'sentry') return b.hp < 4 ? { b } : 'Sentinelle intacte.';
   if (!t || t.team !== u.team) return 'Cible alliée requise.';
   if (c.kind === 'heal') return !c.on.includes(def(t).species) ? 'Espèce incompatible.' : t.hp >= def(t).hp ? 'PV au maximum.' : { t };
   if (c.kind === 'order') return t.order === s.round ? 'Déjà coordonné.' : los(s, u, t) ? { t } : 'Ligne de vue bloquée.';
-  if (c.kind === 'overclock') return def(t).species !== 'auto' ? 'Automate requis.' : t.oc === s.round ? 'Déjà surcadencé.' : { t };
+  if (c.kind === 'overclock') return def(t).species !== 'synthetic' ? 'Synthétique requis.' : t.oc === s.round ? 'Déjà surcadencé.' : { t };
   if (t.prone || t.snare || !canCarry(t)) return 'Receveur indisponible.';
   if (level(s, x, y) === 2) return 'Le Nexus reste au sol.';
   return los(s, u, t) ? { t } : 'Ligne de vue bloquée.';
@@ -480,11 +495,12 @@ export function preview(s, cmd) {
     case 'strike': case 'pounce': {
       const from = r.l ? { ...u, x: r.l.x, y: r.l.y } : u;
       Object.assign(o, strikeP(s, from, t, c)); o.dmg = Math.max(1, (c.dmg || 3) + (!c.flat && def(u).f >= 5 ? 1 : 0) - def(t).ar);
-      if (def(t).species === 'nacre' && def(u).species !== 'nacre' && (r.l || dist(u, t) === 1)) o.notes.push('Sang caustique : 1 dégât en retour.'); break;
+      if (def(t).species === 'xenomorph' && def(u).species !== 'xenomorph' && (r.l || dist(u, t) === 1)) o.notes.push('Sang acide : 1 dégât en retour.'); break;
     }
     case 'tackle': case 'charge': Object.assign(o, tackleP(s, u, t)); if (c.dmg) o.dmg = c.dmg; break;
     case 'shoot': case 'sentryfire': Object.assign(o, shootP(s, u, t, c, r.from || u)); o.dmg = Math.max(1, c.dmg - (c.caustic ? 0 : Math.max(0, def(t).ar - (c.pierce || 0)))); break;
     case 'snare': Object.assign(o, shootP(s, u, t, c)); break;
+    case 'hug': if (t) Object.assign(o, pack([['Étreinte', HUG]], HUG, HUG)); break;
     case 'bellow': Object.assign(o, pack([['Base', 65], ['FOR/AGI', 5 * (def(u).f - def(t).a)]], 10, 95)); break;
   }
   o.roll = o.roll || o.p < 100;
@@ -497,8 +513,8 @@ export function targets(s, u, a) {
   if (whyNot(s, u, a)) return [];
   const c = ACTIONS[a]; if (c.self) return [{ u: u.id, a }];
   if (['move', 'sprint', 'disengage'].includes(c.kind)) return [...reach(s, u, moveMax(s, u, a)).keys()].map(i => ({ u: u.id, a, x: i % W, y: (i / W) | 0 }));
-  const out = [], cells = ['leap', 'smoke', 'deploy'].includes(c.kind)
-    ? Array.from({ length: W * H }, (_, i) => ({ x: i % W, y: (i / W) | 0 })).filter(q => dist(q, u) <= c.range)
+  const out = [], cells = ['leap', 'smoke', 'deploy', 'hug'].includes(c.kind)
+    ? Array.from({ length: W * H }, (_, i) => ({ x: i % W, y: (i / W) | 0 })).filter(q => dist(c.kind === 'hug' ? token(s, u) : u, q) <= (c.kind === 'hug' ? 4 : c.range))
     : [...s.units.filter(q => q.on), ...s.objs.filter(solid)];
   for (const q of cells) if (typeof aim(s, u, a, q.x, q.y) !== 'string') out.push({ u: u.id, a, x: q.x, y: q.y });
   return out;
@@ -542,18 +558,18 @@ function hurt(s, ev, t, n, o = {}) {
   if (n > 0) {
     n = Math.min(n, t.hp); t.hp -= n; ev.push({ e: 'hurt', u: t.id, n, caustic: !!o.caustic, hp: t.hp });
     if (o.src) s.stats[o.src.team].dmg += n;
-    if (o.melee && def(t).species === 'nacre' && def(o.src).species !== 'nacre') hurt(s, ev, o.src, 1, { env: 1, caustic: 1 });
+    if (o.melee && def(t).species === 'xenomorph' && def(o.src).species !== 'xenomorph') hurt(s, ev, o.src, 1, { env: 1, caustic: 1 });
   }
   if (t.hp <= 0 && t.on) {
     t.on = false; t.out = true; t.guard = false; ev.push({ e: 'ko', u: t.id, x: t.x, y: t.y }); s.stats[1 - t.team].ko++; if (o.src) o.src.kos++;
-    if (def(t).species === 'nacre') pool(s, ev, t.x, t.y, s.round + 1 + (pas(t, 'brinepool') ? 1 : 0));
+    if (def(t).species === 'xenomorph') pool(s, ev, t.x, t.y, s.round + 1 + (pas(t, 'brinepool') ? 1 : 0));
     drop(s, ev, t);
   }
 }
 function pool(s, ev, x, y, r) { s.pools = s.pools.filter(p => p.x !== x || p.y !== y || p.r > r); if (!s.pools.some(p => p.x === x && p.y === y)) s.pools.push({ x, y, r }); ev.push({ e: 'pool', x, y }); }
 function enter(s, ev, u) {
   if (s.nexus.h === u.id) { s.nexus.x = u.x; s.nexus.y = u.y; }
-  if (def(u).species !== 'nacre' && u.pool !== s.round && s.pools.some(p => p.x === u.x && p.y === u.y)) { u.pool = s.round; hurt(s, ev, u, 1, { env: 1, caustic: 1 }); }
+  if (def(u).species !== 'xenomorph' && u.pool !== s.round && s.pools.some(p => p.x === u.x && p.y === u.y)) { u.pool = s.round; hurt(s, ev, u, 1, { env: 1, caustic: 1 }); }
   if (u.on && u.team === 0 && s.scn) { const k = s.objs.findIndex(b => b.t === 'data' && b.x === u.x && b.y === u.y); if (k >= 0) { s.objs.splice(k, 1); s.mis.data++; ev.push({ e: 'data', u: u.id, x: u.x, y: u.y }); } }
   const i = u.on ? s.objs.findIndex(b => b.t === 'trap' && b.team !== u.team && b.x === u.x && b.y === u.y) : -1;
   if (i >= 0) { s.objs.splice(i, 1); ev.push({ e: 'trap', x: u.x, y: u.y }); snare(ev, u); }
@@ -650,7 +666,7 @@ function run(s, cmd) {
       if (go('Charge')) { ev.push({ e: 'slam', u: u.id, t: t.id }); shove(s, ev, u, t, 2); } else ev.push({ e: 'miss', u: u.id, t: t.id }); react(s, ev, u); break;
     case 'shoot': case 'sentryfire': { const ok = go('Tir'); ev.push({ e: 'shot', u: u.id, t: t.id, a: cmd.a, ok, from: pv.from && { x: pv.from.x, y: pv.from.y } }); if (ok) hit(s, ev, u, t, c, false); break; }
     case 'snare': { const ok = go('Entrave'); ev.push({ e: 'shot', u: u.id, t: t.id, a: cmd.a, ok }); if (ok) snare(ev, t); break; }
-    case 'bellow': if (go('Mugissement')) supp(ev, t); break;
+    case 'bellow': if (go('Intimidation')) supp(ev, t); break;
     case 'guard': u.guard = true; break;
     case 'exit': u.on = false; u.safe = true; s.mis.out++; ev.push({ e: 'exit', u: u.id }); break;
     case 'heal': if (pv.b) pv.b.hp = Math.min(4, pv.b.hp + c.hp); else mend(ev, t, c.hp + (pas(u, 'medic') ? 1 : 0)); if (cmd.a === 'balm') u.veil = false; break;
@@ -664,6 +680,8 @@ function run(s, cmd) {
     case 'overclock': t.oc = s.round; break;
     case 'salvage': u.ch.scatter = Math.min(ACTIONS.scatter.ch, u.ch.scatter + (pas(u, 'salvager') ? 2 : 1)); break;
     case 'smoke': s.smokes.push({ x: cmd.x, y: cmd.y, r: s.round + 1 }); break;
+    case 'spawn': { const p = near(s, u); s.objs.push({ t: 'larva', team: u.team, by: u.id, ...p, hp: 1 }); ev.push({ e: 'spawn', ...p }); break; }
+    case 'hug': { const o = pv.o; if (t) hug(s, ev, o, t, go('Étreinte')); else { const from = { x: o.x, y: o.y }; o.x = cmd.x; o.y = cmd.y; ev.push({ e: 'crawl', path: [from, { x: o.x, y: o.y }] }); } break; }
     case 'deploy': s.objs.push({ t: c.obj, team: u.team, x: cmd.x, y: cmd.y, hp: c.hp || 1 }); break;
   }
   if (forfeit(s, ev)) return { ok: true, ev };

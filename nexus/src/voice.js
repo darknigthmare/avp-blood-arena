@@ -2,13 +2,13 @@
 // La voix n'utilise que des synthèses françaises installées sur l'appareil : aucun texte n'est envoyé à un service.
 import { vol, duck } from './audio.js';
 const L = {
-  start: ['{a} contre {b}. Le Nexus n’attend plus.', 'Bienvenue à {l}. {a} face à {b}.', '{l}, soir de Circuit. {a} défie {b}.'],
+  start: ['{a} contre {b}. Le Nexus n’attend plus.', '{l}. {a} face à {b}.', '{l}, soir de Circuit. {a} défie {b}.'],
   take: ['{u} s’empare du Nexus.', 'Le Nexus est pour {u}.', '{u} ramasse, la défense se referme.', 'Possession pour {f}.'], inter: ['Interception de {u} !', '{u} a lu la passe !', 'Le Nexus change de mains : {u} !'],
   drop: ['Le Nexus roule au sol.', 'Nexus libre !', 'Personne ne le tient.'], pass: ['Belle passe vers {t}.', '{t} capte le Nexus.', 'La transmission est nette.'],
   ko: ['{u} ne se relèvera pas.', '{u} quitte le match.', 'Hors combat, {u}.', 'Les médecins entrent pour {u}.'], ko2: ['Encore un hors combat. {f} s’effrite.', '{f} perd une autre recrue.'],
   goal: ['Dépôt de {u} ! Trois points pour {f} !', '{u} plante le Nexus ! {s}.', 'C’est dedans ! {u} fait exploser la tribune !', 'But pour {f}. {s}.'], close: ['{u} est à portée du but.', 'Un dernier effort pour {u}.', 'La tribune se lève : {u} approche.'],
   crit: ['Raté, de très peu.', 'Ça passe à côté.', '{t} l’a vu venir.'], big: ['Quel choc !', '{t} encaisse lourdement.', 'Le coup porte.'], fall: ['{u} mord la poussière.', '{u} est au sol.'],
-  half: ['Mi-temps. {s}.', 'On change de côté. {s}.'], over: ['Prolongation ! Tout se rejoue.', 'Rien ne les sépare. Prolongation.'], last: ['Dernier round. {s}.', 'C’est maintenant ou jamais.'], win: ['Victoire de {f}. {s}.', 'C’est terminé ! {f} s’impose.'], draw: ['Match nul. {s}.', 'Personne ne cède ce soir. {s}.'], beast: ['Le colosse entre dans l’arène !', 'Regardez le sol. Il va frapper là.'], hazard: ['Le terrain se retourne contre eux !'] };
+  half: ['Mi-temps. {s}.', 'On change de côté. {s}.'], over: ['Prolongation ! Tout se rejoue.', 'Rien ne les sépare. Prolongation.'], last: ['Dernier round. {s}.', 'C’est maintenant ou jamais.'], win: ['Victoire de {f}. {s}.', 'C’est terminé ! {f} s’impose.'], draw: ['Match nul. {s}.', 'Personne ne cède ce soir. {s}.'], beast: ['La Reine entre dans l’arène !', 'Regardez le sol. Elle va frapper là.'], hazard: ['Le terrain se retourne contre eux !'] };
 export const LINES = L;
 let last = -99, used = {}, el, voice, ready;
 /** Délai minimal entre deux répliques, selon l'importance (2 coupe la parole, 0 attend le calme). */

@@ -1,7 +1,7 @@
 {
-  "name": "Circuit Noir : Nexus League",
+  "name": "AVP : Blood Arena, Nexus League",
   "short_name": "Nexus League",
-  "description": "Sport de combat tactique au tour par tour, jouable hors ligne.",
+  "description": "Fan game non officiel : Marines, Xénomorphes et Yautja, tactique au tour par tour, jouable hors ligne.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
