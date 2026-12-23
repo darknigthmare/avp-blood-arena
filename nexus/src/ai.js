@@ -1,25 +1,35 @@
 // IA d'utilité : mêmes commandes légales que le joueur, issues pondérées par les chances affichées.
 import { W, H, ACTIONS, FAC } from './data.js';
-import { clone, apply, preview, targets, acts, whyNot, unit, side, isGoal, dist, def, marks, grid, canCarry, RULES } from './engine.js';
+import { clone, apply, preview, targets, acts, whyNot, unit, side, isGoal, dist, def, marks, grid, canCarry, RULES, lastRound, linked } from './engine.js';
 
 const G = .5; // valeur conservée par tour de course restant
 const fields = {};
 function goalField(s, dir) { // distance au but adverse, décor seul
-  const k = s.arena + dir; if (fields[k]) return fields[k];
+  const k = s.arena + s.m + dir; if (fields[k]) return fields[k];
   const g = grid(s), f = new Float32Array(W * H).fill(99), q = [];
-  for (let y = 5; y <= 8; y++) { const i = y * W + (dir > 0 ? W - 1 : 0); f[i] = 0; q.push(i); }
+  for (let y = 5; y <= 8; y++) { const i = y * W + (dir > 0 ? W - 1 - s.m : s.m); f[i] = 0; q.push(i); }
   for (const c of q) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = c % W + dx, y = ((c / W) | 0) + dy, i = y * W + x;
-    if (x < 0 || y < 0 || x >= W || y >= H || g[i] || f[i] !== 99 || (dx && dy && (g[c + dx] || g[c + dy * W]))) continue;
+    if (x < 0 || y < 0 || x >= W || y >= H || g[i] || f[i] !== 99 || (dx && dy && (g[c + dx] || g[c + dy * W])) || !linked(g, c, i) || g.lv?.[i] === 2) continue;
     f[i] = f[c] + 1; q.push(i);
   }
+  if (g.lv) for (let i = 0; i < f.length; i++) if (g.lv[i] === 2) f[i] = Math.abs(i % W - (dir > 0 ? W - 1 : 0)) + 2; // passerelle : repère grossier, un porteur n'y va jamais
   return fields[k] = f;
 }
 const toGoal = (s, t, u) => goalField(s, side(s, t))[u.y * W + u.x];
 
 export function value(s, t, coach) {
   if (s.phase === 'end') return s.winner === t ? 5000 : s.winner < 0 ? 0 : -5000;
-  let v = 120 * (s.teams[t].score - s.teams[1 - t].score) + 3 * (s.teams[t].mom - s.teams[1 - t].mom);
+  const side0 = s.scn && !s.scn.goal.some(([k]) => ['win', 'goals', 'concede', 'play'].includes(k)) ? .2 : 1; // le Nexus passe au second plan quand la mission ne le demande pas
+  let v = 120 * side0 * (s.teams[t].score - s.teams[1 - t].score) + 3 * (s.teams[t].mom - s.teams[1 - t].mom);
+  if (s.haz.length) for (const u of s.units) if (u.on && s.haz.some(z => z.x === u.x && z.y === u.y)) v -= (u.team === t ? 1 : -1) * (u.acted ? 7 : 2.5) * (s.nexus.h === u.id ? 2 : 1);
+  const want = k => s.scn?.goal.some(g => g[0] === k), sg = t ? -1 : 1; // objectifs de mission : l'équipe 0 les cherche, l'autre s'y oppose
+  if (want('target')) for (const u of s.units) if (u.tgt) { if (u.out) v += sg * 90; else { v -= sg * u.hp * 5; for (const a of s.units) if (a.on && a.team === 0 && !a.prone) v += sg * Math.max(0, 20 - dist(a, u)) * 1.2; } }
+  if (want('kos')) { const low = Math.min(...s.units.filter(u => u.on && u.team === 1).map(u => u.hp)); v += sg * (60 * s.stats[0].ko - 5 * (low < 99 ? low : 0)); for (const a of s.units) if (a.on && a.team === 0) v -= sg * 1.5 * Math.min(24, ...s.units.filter(u => u.on && u.team === 1).map(u => dist(a, u) + u.hp * .3)); }
+  if (want('beast')) { v += sg * 90 * s.mis.beast; for (const o of s.objs) if (o.t === 'beast') { v -= sg * o.hp * 4; for (const a of s.units) if (a.on && a.team === 0) v += sg * Math.max(0, 20 - dist(a, o)) * 1.2; } }
+  for (const o of s.objs) if (o.t === 'relay' || o.t === 'cage' || o.t === 'data') { let q = 99; for (const a of s.units) if (a.on && a.team === 0) q = Math.min(q, dist(a, o)); v -= sg * Math.min(24, q) * 1.5; }
+  for (const o of s.objs) if (o.t === 'beast' || o.t === 'larva') v -= o.hp * .5; else if (o.t === 'relay' || o.t === 'cage') v += (t ? 1 : -1) * o.hp * 3; else if (o.t === 'data') v += (t ? 1 : -1) * 14;
+  if (want('exit')) { v += (t ? -1 : 1) * 110 * s.mis.out; for (const u of s.units) if (u.on && u.team === 0) v += (t ? -1 : 1) * (24 - Math.min(24, toGoal(s, 0, u))) * 3; }
   const n = s.nexus, h = n.h != null ? unit(s, n.h) : null;
   for (const u of s.units) {
     if (u.out) { v += (u.team === t ? -1 : 1) * (14 + def(u).cost * .08); continue; } if (!u.on) continue;
@@ -43,9 +53,9 @@ export function value(s, t, coach) {
     if (h.prone || h.snare) live *= .6;
     const left = h.acted || h.prone || h.snare ? 0 : h.id === s.active ? h.ap : 2;
     const run = !left ? 0 : h.moved && s.active === h.id ? (h.sprinted ? 0 : RULES.sprint) : def(h).m - 1 + (left > 1 ? RULES.sprint : 0); // course encore disponible ce round
-    const need = Math.max(0, d - run * .7) / (def(h).m + 1), time = s.half * RULES.half - s.round + (left ? .5 : 0);
+    const need = Math.max(0, d - run * .7) / (def(h).m + 1), time = lastRound(s) - s.round + (left ? .5 : 0);
     const hope = G ** need * (need > time ? .12 : 1); // espoir de marquer : tours nécessaires contre tours restants
-    v += k * (.2 + .8 * live ** (1 / coach.risk)) * (26 + 150 * hope); if (!canCarry(h)) v -= k * 99;
+    v += k * (.2 + .8 * live ** (1 / coach.risk)) * (26 + 150 * hope) * side0; if (!canCarry(h)) v -= k * 99;
     let relay = 0;
     for (const a of s.units) if (a.on && !a.prone && a !== h) {
       const q = dist(a, h);
@@ -58,7 +68,7 @@ export function value(s, t, coach) {
     v += k * relay;
   } else {
     const best = [99, 99]; for (const u of s.units) if (u.on && canCarry(u)) best[u.team] = Math.min(best[u.team], dist(u, n) / def(u).m + (u.prone || u.snare ? .6 : 0) + (u.acted ? .45 : 0));
-    v += 15 * (Math.min(3, best[1 - t]) - Math.min(3, best[t])) + (toGoal(s, 1 - t, n) - toGoal(s, t, n)) * .7;
+    v += side0 * 15 * (Math.min(3, best[1 - t]) - Math.min(3, best[t])) + (toGoal(s, 1 - t, n) - toGoal(s, t, n)) * .7;
     for (const u of s.units) if (u.on) { const q = dist(u, n); v += (u.team === t ? 1 : -1) * (q <= 1 ? 3 : q <= 4 ? 1.5 : -q * .12); }
   }
   return v;
@@ -93,8 +103,9 @@ export const LEVELS = [
 ];
 /** Prochaine commande de l'équipe qui a la main. L'aléa de niveau dérive du round, pas du PRNG du match. */
 export function think(s, level = 1) {
-  const L = LEVELS[level];
+  const L = LEVELS[level]; if (s.phase === 'toss') return { a: 'toss', t: s.turn, recv: true };
   if (s.phase === 'setup') { const t = s.ready[0] ? 1 : 0; return { a: 'ready', t }; }
+  s = clone(s); s.sim = true; // l'IA ignore les tirages à venir du monde neutre
   const t = s.turn, coach = FAC[s.teams[t].fac].coach; let best = null;
   const pool = s.active != null ? [unit(s, s.active)] : s.units.filter(u => u.on && u.team === t && !u.acted);
   const jitter = (u, i) => L.noise * ((Math.imul(u.id * 7919 + i * 104729 + s.round * 31 + s.seed, 2654435761) >>> 0) / 4294967296);

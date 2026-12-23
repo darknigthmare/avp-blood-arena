@@ -14,6 +14,7 @@ export const ACTIONS = {
   handoff: A('Transmission', 1, 'handoff', { range: 1, d: 'Donne le Nexus à un allié adjacent.' }),
   pass: A('Passe', 1, 'pass', { range: 8, d: 'Lance le Nexus. Une passe ou transmission par round.' }),
   score: A('DÉPOSER', 1, 'score', { self: 1, d: '+3 points dans le but adverse.' }),
+  exit: A('ÉVACUER', 1, 'exit', { self: 1, d: 'Quitte le terrain par le sas adverse.' }),
   strike: A('Frappe', 1, 'strike', { off: 1, range: 1, dmg: 3, d: 'Mêlée, 3 dégâts moins armure.' }),
   push: A('Pousser', 1, 'tackle', { off: 1, range: 1, mode: 'push', d: 'Repousse d’une case.' }),
   down: A('Renverser', 1, 'tackle', { off: 1, range: 1, mode: 'down', d: 'Fait tomber la cible et le Nexus.' }),
@@ -60,7 +61,15 @@ export const ACTIONS = {
   sentry: A('Tourelle', 2, 'deploy', { range: 1, ch: 1, obj: 'sentry', hp: 4, max: 1, d: 'Tourelle commandée, 3 salves.' }),
   sentryfire: A('Tir de tourelle', 1, 'sentryfire', { off: 1, range: 5, shot: 1, dmg: 2, d: 'Tire depuis la tourelle.' }),
 };
-export const COMMON = ['move', 'sprint', 'disengage', 'stand', 'release', 'pickup', 'secure', 'handoff', 'pass', 'score', 'strike', 'push', 'down', 'guard'];
+export const EQUIP = {
+  boots: { name: 'Bottes scellées', slot: 'def', cost: 20, d: 'Annule le premier dégât caustique de chaque round.' },
+  plate: { name: 'Brassards', slot: 'def', cost: 30, d: 'Retire 1 dégât à la première mêlée reçue de chaque round.' },
+  kit: { name: 'Trousse', slot: 'util', cost: 20, act: 'patch', ch: 1, d: 'Un bandage, ou un soin de plus pour un soignant.' },
+  net: { name: 'Charge de filet', slot: 'util', cost: 30, act: 'net', ch: 1, d: 'Un filet à usage unique.' },
+  probe: { name: 'Balise', slot: 'util', cost: 15, act: 'scan', ch: 1, d: 'Un balayage contre les voiles.' },
+  cell: { name: 'Module de froid', slot: 'util', cost: 25, only: 'ardean', d: 'Énergie maximale +1.' },
+};
+export const COMMON = ['move', 'sprint', 'disengage', 'stand', 'release', 'pickup', 'secure', 'handoff', 'pass', 'score', 'exit', 'strike', 'push', 'down', 'guard'];
 
 export const PASSIVES = {
   none: ['—', 'Aucun passif supplémentaire.'],
@@ -97,8 +106,8 @@ const F = (id, name, short, species, color, accent, motto, coach, rows, start) =
     ({ key: id + '_' + key, look: key, name: n, cost, limit, m, hp, f, a, t, ar, tag, acts: acts ? acts.split(' ') : [], pas, role, species, fac: id, nocarry: tag.includes('!') })),
 });
 export const FACTIONS = [
-  F('hal', 'Haleurs du Dock 17', 'HALEURS', 'human', '#f28a1e', '#ffd08a', 'La cargaison passe. Toujours.', { agg: .9, pass: 1.25, risk: 1 }, [
-    ['mano', 'Manœuvre', 50, 12, 6, 7, 2, 3, 2, 0, 'ligne', 'patch', 'none', 'Tient la ligne et protège le budget.'],
+  F('hal', 'Haleurs du Dock 17', 'HALEURS', 'human', '#f28a1e', '#ffd08a', 'La cargaison passe. Toujours.', { agg: 1.15, pass: 1.25, risk: 1.1 }, [
+    ['mano', 'Manœuvre', 55, 12, 6, 8, 3, 3, 2, 0, 'ligne', 'patch', 'none', 'Tient la ligne et protège le budget.'],
     ['rivet', 'Riveteur', 85, 6, 5, 9, 3, 3, 3, 1, 'ligne', 'rivet', 'steady', 'Écran principal, tir d’ouverture.'],
     ['estaf', 'Estafette', 90, 2, 7, 7, 2, 4, 4, 0, 'coureur', 'focus', 'receiver', 'Meilleur porteur, fragile sans escorte.'],
     ['chef', 'Cheffe de quai', 120, 1, 5, 10, 3, 3, 4, 1, 'leader', 'order rivet', 'leader', 'Fiabilise la passe décisive.'],
@@ -109,16 +118,16 @@ export const FACTIONS = [
     ['vigie', 'Vigie', 100, 1, 6, 8, 2, 4, 4, 0, 'spécialiste', 'scan rivet', 'spotter', 'Dissipe les voiles.'],
   ], 'estaf chef ancre demol toubib rivet rivet rivet mano mano'),
   F('nac', 'Banc de Nacre', 'NACRE', 'nacre', '#2fd6c3', '#f6d9ff', 'La marée ne négocie pas.', { agg: 1.15, pass: .8, risk: 1.1 }, [
-    ['pagure', 'Pagure', 70, 12, 6, 9, 3, 3, 1, 1, 'ligne', 'sweep', 'pack', 'Polyvalent, garde un couloir.'],
-    ['gammare', 'Gammare', 75, 4, 7, 7, 3, 5, 1, 0, 'coureur', 'leap', 'agile', 'Contourne et récupère.'],
+    ['pagure', 'Pagure', 70, 12, 6, 8, 3, 3, 1, 1, 'ligne', 'sweep', 'none', 'Polyvalent, garde un couloir.'],
+    ['gammare', 'Gammare', 75, 4, 7, 6, 3, 4, 1, 0, 'coureur', 'leap', 'agile', 'Contourne et récupère.'],
     ['cuirasse', 'Cuirassine', 105, 4, 5, 11, 4, 3, 1, 1, 'ligne', 'grab', 'pack', 'Gagne les duels de ligne.'],
     ['murex', 'Murex', 105, 2, 6, 9, 4, 4, 1, 0, 'spécialiste', 'pounce', 'stalker', 'Bondit sur les cibles isolées.'],
     ['conide', 'Conide', 110, 2, 5, 8, 2, 3, 3, 0, 'spécialiste', 'brine', 'brinepool', 'Force le porteur à dévier.'],
     ['squille', 'Squille', 110, 2, 6, 9, 3, 5, 1, 0, 'spécialiste', 'leap', 'interceptor', 'Vole les passes trop longues.'],
     ['tourteau', 'Tourteau', 160, 1, 4, 14, 5, 2, 1, 2, 'lourd', 'bellow', 'braced', 'Verrouille un accès.'],
     ['limule', 'Limule bélier', 170, 1, 4, 15, 6, 1, 0, 2, 'lourd !', 'charge', 'grip', 'Charge ; ne porte jamais le Nexus.'],
-  ], 'tourteau cuirasse cuirasse murex conide squille gammare gammare pagure pagure'),
-  F('ard', 'Ordre des Ardéens', 'ARDÉENS', 'ardean', '#e8c04a', '#7fe3ff', 'Un geste, une vérité.', { agg: 1.1, pass: 1, risk: .9 }, [
+  ], 'tourteau cuirasse murex conide squille gammare gammare pagure pagure pagure'),
+  F('ard', 'Ordre des Ardéens', 'ARDÉENS', 'ardean', '#e8c04a', '#7fe3ff', 'Un geste, une vérité.', { agg: 1.2, pass: 1, risk: 1.1 }, [
     ['novice', 'Novice', 70, 12, 6, 9, 3, 3, 2, 1, 'ligne', 'duel veil', 'none', 'Équilibre un effectif d’élite.'],
     ['lige', 'Plume-lige', 105, 6, 5, 11, 4, 3, 3, 1, 'ligne', 'ray veil', 'steady', 'Pivot entre contact et tir.'],
     ['courlis', 'Courlis', 95, 2, 7, 8, 3, 4, 4, 0, 'coureur', 'leap veil', 'lightveil', 'Porteur technique mobile.'],
@@ -129,9 +138,9 @@ export const FACTIONS = [
     ['casoar', 'Casoar', 150, 1, 4, 13, 5, 2, 3, 2, 'lourd', 'bellow', 'braced', 'Brise les lignes.'],
     ['heron', 'Grand Héron', 155, 1, 5, 12, 4, 3, 4, 1, 'leader', 'duel order balm', 'ritual', 'Ouvre les duels décisifs.'],
   ], 'heron lige lige courlis glaive oiseleur novice novice novice novice'),
-  F('syn', 'Synode de Porcelaine', 'SYNODE', 'auto', '#8aa7ff', '#ffffff', 'Le résultat est déjà calculé.', { agg: .85, pass: 1.1, risk: .8 }, [
-    ['serf', 'Serf', 65, 12, 5, 9, 3, 2, 3, 1, 'ligne', '', 'bodyguard', 'Encaisse pour ses voisins.'],
-    ['courrier', 'Courrier', 95, 2, 7, 7, 2, 4, 4, 0, 'coureur', 'focus', 'hands', 'Transporte sans trembler.'],
+  F('syn', 'Synode de Porcelaine', 'SYNODE', 'auto', '#8aa7ff', '#ffffff', 'Le résultat est déjà calculé.', { agg: 1.15, pass: 1.1, risk: 1.05 }, [
+    ['serf', 'Serf', 65, 12, 5, 10, 3, 2, 3, 1, 'ligne', '', 'bodyguard', 'Encaisse pour ses voisins.'],
+    ['courrier', 'Courrier', 95, 2, 7, 8, 3, 4, 4, 0, 'coureur', 'focus', 'hands', 'Transporte sans trembler.'],
     ['arbitre', 'Arbitre', 90, 4, 5, 10, 3, 3, 3, 1, 'ligne', 'baton', 'steady', 'Ralentit les percées.'],
     ['tisseur', 'Tisseur d’arc', 110, 2, 5, 9, 2, 3, 4, 1, 'spécialiste', 'arc', 'ranger', 'Appui voltaïque.'],
     ['soudeur', 'Soudeur', 95, 1, 5, 9, 2, 3, 4, 1, 'spécialiste', 'repair', 'medic', 'Remet la ligne en état.'],
@@ -159,21 +168,63 @@ export const FACTIONS = [
     ['mere', 'Mère-lamelle', 135, 1, 5, 12, 3, 2, 5, 0, 'leader', 'order regrow', 'leader', 'Pense pour le réseau.'],
     ['polypore', 'Polypore', 155, 1, 4, 16, 5, 1, 1, 2, 'lourd', 'bellow regrow', 'braced', 'Mur vivant.'],
   ], 'polypore mere filandre filandre lieur amanite bolet spore spore spore'),
+  F('con', 'Consortium Vale', 'CONSORTIUM', 'human', '#5fd0ff', '#ffffff', 'Votre avis nous intéresse.', { agg: 1.2, pass: 1.1, risk: 1.1 }, [
+    ['agent', 'Agent de zone', 60, 12, 6, 9, 3, 3, 2, 0, 'ligne', 'baton', 'none', 'Tient le périmètre à la férule.'],
+    ['convoyeur', 'Convoyeur', 95, 2, 7, 8, 3, 4, 4, 0, 'coureur', 'focus', 'hands', 'Récupère les actifs.'],
+    ['confineur', 'Confineuse', 100, 2, 5, 9, 2, 3, 4, 1, 'spécialiste', 'net', 'nettech', 'Immobilise à distance.'],
+    ['laborantin', 'Laborantin', 95, 1, 6, 8, 2, 3, 5, 0, 'spécialiste', 'heal scan', 'medic', 'Soigne et détecte.'],
+    ['bouclier', 'Porte-bouclier', 150, 1, 4, 14, 5, 2, 2, 2, 'lourd', 'piston', 'bodyguard', 'Avance derrière deux centimètres d’acier.'],
+    ['directrice', 'Directrice de contrat', 125, 1, 6, 10, 3, 3, 5, 0, 'leader', 'order rivet', 'leader', 'Fait respecter les clauses.'],
+  ], 'bouclier directrice convoyeur convoyeur confineur confineur laborantin agent agent agent'),
+  F('bri', 'Vol Brisé', 'VOL BRISÉ', 'ardean', '#e0455a', '#ff9a5f', 'Nous avons gardé les plumes.', { agg: 1.3, pass: .8, risk: 1.3 }, [
+    ['freux', 'Freux', 75, 12, 6, 9, 3, 3, 2, 1, 'ligne', 'duel veil', 'grit', 'Paria endurci.'],
+    ['milan', 'Milan noir', 105, 2, 7, 9, 3, 5, 3, 0, 'coureur', 'leap veil', 'stalker', 'Frappe avant d’être vu.'],
+    ['tendeur', 'Tendeur', 100, 2, 6, 9, 3, 4, 4, 0, 'spécialiste', 'trap veil', 'lightveil', 'Sème des collets sur la route.'],
+    ['ecorcheur', 'Pie-grièche', 120, 2, 5, 11, 4, 3, 3, 1, 'spécialiste', 'glaive veil', 'grip', 'Tient l’allonge.'],
+    ['gypaete', 'Gypaète', 160, 1, 5, 12, 5, 3, 3, 1, 'leader lourd', 'duel ray', 'ritual', 'Chef et masse du Vol, à lui seul.'],
+  ], 'gypaete milan tendeur tendeur ecorcheur freux freux freux freux freux'),
+  F('sou', 'Souche Zéro', 'SOUCHE ZÉRO', 'nacre', '#ff4f7b', '#ffd0dc', 'Échantillon non conforme.', { agg: 1.25, pass: .7, risk: 1.2 }, [
+    ['eclat', 'Éclat', 70, 12, 6, 8, 3, 4, 1, 0, 'ligne', 'sweep', 'agile', 'Cristal vif, fragile.'],
+    ['aiguille', 'Aiguille', 85, 4, 7, 7, 3, 5, 1, 0, 'coureur', 'leap', 'runner', 'Traverse les lignes.'],
+    ['oursin', 'Oursin', 110, 2, 5, 9, 2, 3, 4, 0, 'spécialiste', 'brine', 'ranger', 'Tire ses piquants dissous.'],
+    ['geode', 'Géode', 150, 1, 4, 14, 5, 1, 1, 2, 'lourd', 'grab', 'braced', 'Paroi creuse qui marche.'],
+    ['prisme', 'Prisme-mère', 140, 1, 6, 11, 4, 4, 3, 0, 'leader', 'pounce order', 'leader', 'Réfracte la volonté du groupe.'],
+  ], 'geode prisme aiguille aiguille oursin oursin eclat eclat eclat eclat'),
+];
+// Légendes : une au maximum, réservées aux Chroniques. Créations originales du Circuit Noir.
+const L = (fac, look, name, cost, m, hp, f, a, t, ar, tag, acts, pas, role) => ({ key: fac + '_L' + look, look, name, cost, limit: 1, m, hp, f, a, t, ar, tag: 'star ' + tag, acts: acts.split(' '), pas, role, species: FACTIONS.find(x => x.id === fac).species, fac, nocarry: false, star: true });
+export const STARS = [
+  L('hal', 'demol', 'Oda Grue-Sept', 190, 4, 16, 6, 2, 3, 2, 'lourd', 'piston scatter', 'grip', 'Conduit un exosquelette de quai volé.'),
+  L('hal', 'vigie', 'Capitaine Ismaël Renn', 175, 6, 11, 3, 4, 5, 1, '', 'rivet order scan', 'receiver', 'Seul rescapé du convoi 88.'),
+  L('nac', 'squille', 'La Gifle', 180, 7, 11, 4, 6, 1, 0, '', 'leap pounce', 'interceptor', 'Vingt-six capsules volées en une saison.'),
+  L('ard', 'courlis', 'Porte-Cendre', 195, 6, 12, 4, 5, 4, 1, '', 'glaive leap veil', 'stalker', 'Banni deux fois, revenu trois.'),
+  L('ard', 'heron', 'L’Aïeule aux Mille Pas', 200, 5, 13, 4, 4, 5, 1, '', 'ray duel balm veil', 'cooling', 'Elle a écrit les règles du défi.'),
+  L('syn', 'courrier', 'Unité 0', 180, 7, 10, 3, 5, 5, 0, '', 'focus overclock', 'hands', 'Le premier automate à avoir refusé.'),
+  L('keel', 'cogneur', 'Marteau Solal', 190, 5, 15, 6, 3, 1, 1, '', 'maul grab', 'grit', 'A tenu la porte du Bloc 9 quatre heures.'),
+  L('keel', 'meneuse', 'Nera Vale, jeune', 185, 7, 10, 3, 5, 5, 0, '', 'order smoke duel', 'agile', 'Avant le fauteuil, elle courait.'),
+  L('myc', 'mere', 'Première Lamelle', 185, 5, 15, 3, 2, 6, 0, '', 'order hyphae regrow', 'nettech', 'Le réseau se souvient par elle.'),
+  L('con', 'confineur', 'Elias Voss', 175, 6, 10, 2, 3, 6, 1, '', 'net repair sentry', 'medic', 'Ingénieur du confinement, et de sa ruine.'),
+  L('bri', 'milan', 'Nuit-de-Verre', 195, 7, 11, 4, 6, 3, 0, '', 'sunbow leap veil', 'lightveil', 'Personne ne l’a vue perdre.'),
+  L('sou', 'prisme', 'Spécimen X-17', 200, 6, 15, 5, 5, 2, 1, '', 'pounce sweep', 'brinepool', 'Il apprend entre deux coups.'),
 ];
 export const FAC = Object.fromEntries(FACTIONS.map(f => [f.id, f]));
-export const UNITS = Object.fromEntries(FACTIONS.flatMap(f => f.units).map(u => [u.key, u]));
+export const UNITS = Object.fromEntries([...FACTIONS.flatMap(f => f.units), ...STARS].map(u => [u.key, u]));
 
 // Demi-terrain gauche (x 0..11) ; l'autre moitié est la rotation à 180°.
 // '.' libre, 'o' couverture basse, '#' massif opaque.
+// Couches : '=' rampe, '^' passerelle ; 'x' hors du terrain court.
 const half = rows => {
-  const g = [];
+  const g = [], lv = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = x < 12 ? rows[y][x] : rows[H - 1 - y][W - 1 - x];
-    g.push(c === '#' ? 2 : c === 'o' ? 1 : 0);
+    g.push(c === '#' ? 2 : c === 'o' ? 1 : c === 'x' ? 3 : 0); lv.push(c === '^' ? 2 : c === '=' ? 1 : 0);
   }
+  if (lv.some(Boolean)) g.lv = lv;
   return g;
 };
-const e = '............';
+const e = '............', X = 'xxx.........';
+/** Terrain du mode express : 18 cases de long, le même pour toutes les arènes. */
+export const EXPRESS_GRID = half([X, X, X, 'xxx.......o.', X, 'xxx.......##', X, X, X, X, 'xxx.......o.', X, X, X]);
 export const ARENAS = [
   { id: 'dock', name: 'Dock 17', place: 'Quai de fret, delta de Sarn', biome: 'port', hour: 21.2, weather: 'rain', ground: '#39434d', line: '#ffb347', wall: '#c4622d', land: '#1a2530', fog: '#1b2a38',
     text: 'Trois axes, massifs de cargaison au centre, pluie portuaire.',
@@ -193,6 +244,24 @@ export const ARENAS = [
   { id: 'cryo', name: 'Bassin Cryogénique', place: 'Calotte de Veyr', biome: 'ice', hour: 0.4, weather: 'snow', ground: '#6e8496', line: '#d7f4ff', wall: '#8fc4dc', land: '#a9c2d3', fog: '#26405a',
     text: 'Neige, aurores et machines gelées. Sol non glissant.',
     grid: half([e, e, '.......oo...', e, '..........#.', '..........#.', e, e, '..........#.', '..........#.', e, '.......oo...', e, e]) },
+  { id: 'colony', name: 'Colonie sous quarantaine', place: 'Rue centrale de Port-Veyle', biome: 'port', props: 'cells', hour: 5.6, weather: 'mist', ground: '#4a4f45', line: '#ffe14d', wall: '#7c8a5a', land: '#2a3226', fog: '#8a9678',
+    text: 'Une rue, deux rangées de sas ouverts, brouillard de décontamination.',
+    grid: half([e, e, '........##..', '........##..', e, e, '..........o.', '..........o.', e, e, '........##..', '........##..', e, e]) },
+  { id: 'ziggurat', name: 'Pyramide d’épreuve', place: 'Hauts plateaux de Maar', biome: 'desert', hour: 19.2, weather: 'clear', ground: '#8d7358', line: '#ffd27a', wall: '#b88a5a', land: '#a87b50', fog: '#c98a5e',
+    text: 'Deux terrasses hautes dominent le couloir central. Rampes ouvertes à tous ; le Nexus reste au sol.',
+    grid: half([e, e, '.........=^^', '.........=^^', e, '...........#', e, e, '...........#', e, '.........=^^', '.........=^^', e, e]) },
+  { id: 'chapel', name: 'Chapelle de résine', place: 'Nef noyée du Haut-Bassin', biome: 'cavern', hour: 1.5, weather: 'mist', ground: '#3a3340', line: '#ffb46b', wall: '#7a5238', land: '#1d1822', fog: '#3a2438',
+    text: 'Piliers d’ambre et colonnes suintantes. Résine fixe en ligue.',
+    grid: half([e, '.........#..', e, e, '........#...', e, '..........o.', '..........o.', e, '........#...', e, e, '.........#..', e]) },
+  { id: 'ring', name: 'Anneau orbital', place: 'Orbite basse de Sarn', biome: 'orbit', hour: 0, weather: 'clear', ground: '#39424e', line: '#7fb8ff', wall: '#7f8ea0', land: '#0c1118', fog: '#05070c',
+    text: 'La planète tourne sous les verrières. Gravité normale, pas de dépression.',
+    grid: half([e, e, '..........oo', e, '........##..', e, e, e, e, '........##..', e, '..........oo', e, e]) },
+  { id: 'prison', name: 'Prison Black Keel', place: 'Cour du Bloc 9', biome: 'volcano', hour: 2.5, weather: 'rain', ground: '#363a40', line: '#d8344a', wall: '#5c2e33', land: '#1c1719', fog: '#2a1a1f',
+    text: 'Deux passerelles de garde barrent la cour. On les contourne par les flancs, ou on les franchit par les rampes.',
+    grid: half([e, e, e, '........=^^=', e, e, '..........#.', '..........#.', e, e, '........=^^=', e, e, e]) },
+  { id: 'ossuary', name: 'Ossuaire de l’Ordre', place: 'Crypte solaire des Ardéens', biome: 'cavern', hour: 16, weather: 'sand', ground: '#6e6350', line: '#7fe3ff', wall: '#c9b48a', land: '#3a3326', fog: '#7a6a4e',
+    text: 'Colonnes, trophées et deux balcons face à face.',
+    grid: half(['.........=^^', e, e, '........#...', e, '..........o.', e, e, '..........o.', e, '........#...', e, e, '.........=^^']) },
 ];
 export const ARENA = Object.fromEntries(ARENAS.map(a => [a.id, a]));
 export const WEATHERS = { clear: 'Dégagé', rain: 'Pluie', storm: 'Orage', snow: 'Neige', sand: 'Vent de sable', ember: 'Braises', mist: 'Brume' };

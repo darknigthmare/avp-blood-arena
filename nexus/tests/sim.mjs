@@ -10,11 +10,11 @@ export function play(cfg, lv = [0, 0]) {
   }
   return { s, cmds };
 }
-export const cfg = (seed, a, b, arena) => ({ seed, arena, teams: [a, b].map(f => ({ fac: f, roster: starter(f) })) });
+export const cfg = (seed, a, b, arena, o) => ({ seed, arena, ...o, teams: [a, b].map(f => ({ fac: f, roster: starter(f) })) });
 if (process.argv[1].endsWith('sim.mjs')) {
-  const [, , n = 30, lv = 1, off = 0] = process.argv, W = {}, t0 = Date.now(); let goals = 0, draws = 0, ko = 0, recvWin = 0, dec = 0;
+  const [, , n = 30, lv = 1, off = 0, opt = '{}'] = process.argv, OPT = JSON.parse(opt), W = {}, t0 = Date.now(); let goals = 0, draws = 0, ko = 0, recvWin = 0, dec = 0;
   for (let i = +off; i < +off + +n; i++) {
-    const a = FACTIONS[i % 6], b = FACTIONS[(i + 1 + (i / 6 | 0) % 5) % 6], c = cfg(1000 + i, a.id, b.id, ARENAS[i % 6].id), { s, cmds } = play(c, [+lv, +lv]);
+    const a = FACTIONS[i % 9], b = FACTIONS[(i + 1 + (i / 9 | 0) % 8) % 9], c = cfg(1000 + i, a.id, b.id, ARENAS[i % 12].id, OPT), { s, cmds } = play(c, [+lv, +lv]);
     if (hash(replay(c, cmds)) !== hash(s)) throw Error('rejeu divergent');
     goals += s.stats[0].goals + s.stats[1].goals; ko += s.stats[0].ko + s.stats[1].ko; draws += s.winner < 0;
     if (s.winner >= 0) { dec++; recvWin += s.winner === s.recv0; }

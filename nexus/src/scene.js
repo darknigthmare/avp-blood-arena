@@ -96,7 +96,7 @@ export class Stage {
         vec3 sp=d*210.;vec2 g=vec2(atan(d.z,d.x)*90.,d.y*150.);float s=h21(floor(g));vec2 q=fract(g)-.5;float st=step(.985,s)*smoothstep(.28,0.,length(q))*(.5+.5*sin(uT*2.+s*900.));c+=uNight*st*vec3(.8,.9,1.1)*smoothstep(.02,.3,h)*1.6;
         c+=uNight*vec3(.09,.075,.13)*pow(fbm(d.xz/(abs(d.y)+.35)*2.4+3.),3.)*1.3;
         float m=dot(d,uMoon);float disc=smoothstep(.9993,.9995,m);c=mix(c,vec3(.95,.93,.86)*(.75+.5*fbm(d.xy*60.))*1.8,disc*uNight);c+=uNight*vec3(.2,.26,.4)*pow(max(m,0.),220.)*.8;
-        if(uPlanet>.5){vec3 P=normalize(vec3(-.62,.42,.5));float k=dot(d,P),R=.985;if(k>R){vec3 n=normalize(d/k*1.-P)*sqrt((1.-k)/(1.-R));vec3 N=normalize(n-P*sqrt(max(0.,1.-dot(n,n))));float li=max(dot(N,normalize(uSun+uMoon*uNight)),0.);
+        if(uPlanet>.5){vec3 P=normalize(vec3(-.62,.42,.5));float k=dot(d,P),R=uPlanet>1.5?.8:.985;if(k>R){vec3 n=normalize(d/k*1.-P)*sqrt((1.-k)/(1.-R));vec3 N=normalize(n-P*sqrt(max(0.,1.-dot(n,n))));float li=max(dot(N,normalize(uSun+uMoon*uNight)),0.);
           float band=fbm(vec2(N.y*9.+fbm(N.xz*3.)*1.4,N.x*1.2));vec3 pc=mix(vec3(.52,.36,.3),vec3(.8,.67,.52),band);c=mix(c,c*.55+pc*(li*.9+.02),mix(.55,.95,uNight));}}
         if(uAur>0.){vec2 p=d.xz/(d.y+.25);float f=0.;for(float i=0.;i<4.;i++){float w=p.y*1.1+i*.55+fbm(vec2(p.x*1.1+uT*.03,i))*1.9;f+=exp(-abs(fract(w*.5)-.5)*13.)*(.5+.5*fbm(vec2(p.x*7.+uT*.25,i*4.)));}c+=uAur*uNight*f*smoothstep(.04,.4,h)*mix(vec3(.08,.9,.5),vec3(.45,.2,.95),h*1.3)*.42;}
         vec4 k=mix(cl(uA,d),cl(uB,d),uMix);c+=uSunC*smoothstep(.99955,.9998,mu)*22.*(1.-uNight);c=c*k.a+k.rgb;c+=uFlash*vec3(.6,.7,1.)*(.25+1.4*(1.-k.a));
@@ -120,7 +120,7 @@ export class Stage {
   }
   setAtmosphere(a, weather, hour) {
     this.a = a; this.weather = weather; this.hour = hour; this.S = SKY[weather]; clock.value = this.time;
-    wet.value = this.S.wet; snowy.value = weather === 'snow' ? 1 : 0; this.U.uAur.value = a.biome === 'ice' ? 1 : 0; this.U.uCover.value = this.S.cover; this.U.uDens.value = this.S.dens; this.U.uWind.value = this.S.wind;
+    wet.value = this.S.wet; snowy.value = weather === 'snow' ? 1 : 0; this.U.uAur.value = a.biome === 'ice' ? 1 : 0; this.U.uPlanet.value = a.biome === 'orbit' ? 2 : a.biome === 'cavern' ? 0 : 1; this.U.uCover.value = a.biome === 'cavern' ? 1 : this.S.cover; this.U.uDens.value = a.biome === 'orbit' ? 0 : a.biome === 'cavern' ? 2 : this.S.dens; // le vide n'a pas de nuages ; la voûte masque le ciel this.U.uWind.value = this.S.wind;
     this.daylight(); this.setParticles(); this.clouds(true); this.bakeEnv();
   }
   daylight() {
@@ -130,6 +130,7 @@ export class Stage {
     c(U.uZen.value, [.075, .2, .52], [.007, .012, .034], [.03, .02, .06]); c(U.uHor.value, [.42, .58, .8], [.026, .04, .078], [.62, .24, .07]);
     U.uHor.value.lerp(tint.clone().multiplyScalar(.12 + day * .95), S.fog > .007 ? .5 : .18);
     U.uSunC.value.setRGB(1, mix(.42, .93, sm(.02, .5, el)), mix(.16, .82, sm(.02, .55, el))).multiplyScalar(sm(-.09, .06, el) * mix(1, .25, S.dark));
+    if (this.a.biome === 'cavern') { U.uZen.value.multiplyScalar(.2); U.uHor.value.multiplyScalar(.35); U.uSunC.value.multiplyScalar(.5); } if (this.a.biome === 'orbit') { U.uZen.value.multiplyScalar(.08); U.uHor.value.multiplyScalar(.12); }
     U.uFogC.value.copy(U.uHor.value).multiplyScalar(.95); this.fog.color.copy(U.uFogC.value); this.fog.density = S.fog * .62;
     const L = night > .6 ? U.uMoon.value : U.uSun.value; this.sun.position.copy(L).setY(Math.max(L.y, .22)).normalize().multiplyScalar(110);
     if (night > .6) { this.sun.color.setRGB(.5, .66, 1); this.sun.intensity = 1.25 * (1 - S.dark * .5); } else { this.sun.color.copy(U.uSunC.value).multiplyScalar(1 / Math.max(.05, U.uSunC.value.r)); this.sun.intensity = 4.6 * S.sun * sm(-.05, .14, el) + .15; }

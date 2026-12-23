@@ -1,5 +1,5 @@
 import test from 'node:test'; import A from 'node:assert/strict';
-import { FACTIONS, UNITS, ACTIONS, PASSIVES, ARENAS, W, H } from '../src/data.js';
+import { FACTIONS, UNITS, ACTIONS, PASSIVES, ARENAS, STARS, EXPRESS_GRID, W, H } from '../src/data.js';
 import * as E from '../src/engine.js'; import * as C from '../src/career.js'; import { play, cfg } from './sim.mjs';
 const start = (a = 'hal', b = 'nac', arena = 'dock', seed = 7) => { const s = E.createMatch(cfg(seed, a, b, arena)); E.apply(s, { a: 'ready', t: 0 }); E.apply(s, { a: 'ready', t: 1 }); return s; };
 // scène minimale : unités placées à la main, le reste hors terrain
@@ -12,7 +12,7 @@ const go = (s, u, a, x, y, force = true, m) => { s.force = force; const r = E.ap
 const same = (s, f) => { const h = E.hash(s); f(); A.equal(E.hash(s), h); };
 
 test('données : références, limites, effectifs', () => {
-  A.equal(new Set(FACTIONS.flatMap(f => f.units.map(u => u.key))).size, Object.keys(UNITS).length);
+  A.equal(FACTIONS.length, 9); A.equal(new Set(FACTIONS.flatMap(f => f.units.map(u => u.key))).size, 66); A.equal(STARS.length, 12); A.equal(Object.keys(UNITS).length, 78);
   for (const u of Object.values(UNITS)) { for (const a of u.acts) A.ok(ACTIONS[a], a); A.ok(PASSIVES[u.pas], u.pas); }
   for (const f of FACTIONS) A.equal(E.rosterError(E.starter(f.id)), null, f.id);
 });
@@ -67,11 +67,11 @@ test('R26-R33 dépôt, mi-temps, fin', () => {
 });
 test('R34 forfait', () => { const [s, u, t] = scene('hal', 'syn', [[0, 'rivet', 5, 5], [1, 'serf', 6, 5]]); t.hp = 1; go(s, u, 'strike', 6, 5); A.equal(s.phase, 'end'); A.equal(s.winner, 0); });
 test('R36-R42 dégâts, poussée, tirs', () => {
-  const [s, u, t] = scene('nac', 'syn', [[0, 'tourteau', 5, 5], [1, 'serf', 6, 5], [1, 'serf', 20, 5]]); go(s, u, 'strike', 6, 5); A.equal(t.hp, 9 - 3);
-  const [z, a, b] = scene('hal', 'nac', [[0, 'rivet', 9, 6], [1, 'pagure', 9, 5]]); go(z, a, 'push', 9, 5); A.equal(b.y, 4); A.equal(b.hp, 9);
+  const [s, u, t] = scene('nac', 'syn', [[0, 'tourteau', 5, 5], [1, 'serf', 6, 5], [1, 'serf', 20, 5]]); go(s, u, 'strike', 6, 5); A.equal(t.hp, 10 - 3);
+  const [z, a, b] = scene('hal', 'nac', [[0, 'rivet', 9, 6], [1, 'pagure', 9, 5]]); go(z, a, 'push', 9, 5); A.equal(b.y, 4); A.equal(b.hp, 8);
   const [q, c, d] = scene('hal', 'nac', [[0, 'rivet', 8, 5], [1, 'pagure', 9, 5]]); go(q, c, 'push', 9, 5); A.ok(d.prone && d.x === 9); // massif derrière
   const [k, f] = scene('hal', 'nac', [[0, 'rivet', 8, 5], [1, 'pagure', 13, 5]]); A.match(E.preview(k, { u: f.id, a: 'rivet', x: 13, y: 5 }).why, /Ligne de vue/);
-  const [m, g, h] = scene('hal', 'nac', [[0, 'rivet', 5, 5], [1, 'pagure', 8, 5]]); go(m, g, 'rivet', 8, 5, false); A.equal(h.hp, 9); A.deepEqual([g.ch.rivet, m.teams[0].shots, g.ap], [2, 1, 1]); m.teams[0].shots = 0; A.match(E.whyNot(m, m.units.find(x => x.on), 'rivet'), /offensive|jeton/);
+  const [m, g, h] = scene('hal', 'nac', [[0, 'rivet', 5, 5], [1, 'pagure', 8, 5]]); go(m, g, 'rivet', 8, 5, false); A.equal(h.hp, 8); A.deepEqual([g.ch.rivet, m.teams[0].shots, g.ap], [2, 1, 1]); m.teams[0].shots = 0; A.match(E.whyNot(m, m.units.find(x => x.on), 'rivet'), /offensive|jeton/);
 });
 test('R43-R53 énergie, voile, caustique', () => {
   const [s, u, e] = scene('ard', 'nac', [[0, 'lige', 5, 5], [1, 'conide', 8, 5]]); u.en = 0; A.match(E.whyNot(s, u, 'ray'), /Énergie/); u.en = 3; go(s, u, 'veil'); A.ok(u.veil); A.equal(u.en, 1);
@@ -104,4 +104,49 @@ test('ligue : calendrier, saison complète, blessures, import', () => {
   A.equal(c.stage, 'done'); A.equal(c.champion, 0); A.equal(c.teams[0].w, 7); A.ok(c.cash > 0); A.ok(c.roster.some(r => r.xp > 0));
   const save = JSON.stringify({ v: 1, career: c }); A.equal(C.parseSave(save).career.name, 'Test');
   for (const bad of ['{', '{"v":9}', JSON.stringify({ v: 1, career: { fac: 'zz' } }), 'x'.repeat(3e6)]) A.throws(() => C.parseSave(bad));
+});
+// ---------- Règles étendues ----------
+const skip = s => { while (s.phase === 'setup') { A.ok(E.apply(s, { a: 'ready', t: 0 }).ok); A.ok(E.apply(s, { a: 'ready', t: 1 }).ok); } const r = s.round, h = s.half; let ev = []; while (s.phase === 'play' && s.round === r && s.half === h) { const u = s.units.find(q => q.on && q.team === s.turn && !q.acted), x = E.apply(s, { a: 'end', u: u.id }); A.ok(x.ok, x.why); ev.push(...x.ev); } return ev; };
+test('tirage au sort : le vainqueur choisit la réception', () => {
+  for (const recv of [true, false]) { const s = E.createMatch(cfg(3, 'hal', 'nac', 'dock', { toss: true })), t = s.turn; A.equal(s.phase, 'toss'); same(s, () => A.equal(E.apply(s, { a: 'toss', t: 1 - t, recv }).ok, false)); A.ok(E.apply(s, { a: 'toss', t, recv }).ok); A.equal(s.recv, recv ? t : 1 - t); A.equal(s.phase, 'setup'); }
+});
+test('5.9 tournoi : deux paires, puis dépôts, puis tirage enregistré', () => {
+  const s = E.createMatch(cfg(3, 'hal', 'nac', 'dock', { tournament: true })), seen = {}; let g = 0;
+  while (s.phase !== 'end' && g++ < 99) { (seen[s.half] ??= { recv: s.recv, len: s.len, on: s.units.filter(u => u.on).length, a: s.units.filter(u => u.on && u.team === s.recv).map(u => E.side(s, s.recv) > 0 ? [u.x, u.y] : [W - 1 - u.x, H - 1 - u.y]).sort().join() }); skip(s); }
+  A.equal(s.why, 'Tirage enregistré'); A.ok(s.winner >= 0); A.equal(s.half, 2 + 4 + 10); A.equal(seen[3].len, 2); A.notEqual(seen[3].recv, seen[4].recv); A.equal(seen[7].on, 6); A.equal(seen[7].a, seen[8].a);
+  const z = E.createMatch(cfg(3, 'hal', 'nac', 'dock', { tournament: true })); while (z.half < 3) skip(z); skip(z); z.teams[0].score = 3; const h = z.half; A.equal(h, 3); while (z.half === 3) skip(z); A.equal(z.phase, 'setup'); while (z.phase !== 'end') skip(z); A.equal(z.half, 4); A.equal(z.winner, 0);
+});
+test('5.1 express : terrain court, deux mi-temps de quatre rounds', () => {
+  const s = E.createMatch(cfg(4, 'hal', 'nac', 'prison', { express: true })); A.equal(s.len, 4); for (const u of s.units.filter(u => u.on)) A.ok(E.inZone(s, u.team, u.x) && !EXPRESS_GRID[u.y * W + u.x]);
+  EXPRESS_GRID.forEach((v, i) => A.equal(v, EXPRESS_GRID[W * H - 1 - i])); A.ok(E.isGoal(s, 0, 20, 6) && !E.isGoal(s, 0, 23, 6)); while (s.phase !== 'end') skip(s); A.equal(s.round, 8);
+});
+test('6 verticalité : rampes, murs, Nexus au sol, chute', () => {
+  const [s, u, e] = scene('hal', 'nac', [[0, 'estaf', 8, 2], [1, 'pagure', 20, 12]], { arena: 'ziggurat' }); A.equal(E.level(s, 10, 2), 2); A.ok(E.reach(s, u, 7).has(2 * W + 10)); hold(s, u); s.active = null; const z = E.clone(s); A.ok(!E.reach(z, E.unit(z, u.id), 7).has(2 * W + 10));
+  const [q, a, n] = scene('hal', 'nac', [[0, 'estaf', 10, 5], [1, 'pagure', 11, 4]], { arena: 'ziggurat' }); q.turn = 1; A.ok(E.reach(q, n, 1).has(3 * W + 11)); A.ok(!E.reach(q, a, 2).has(3 * W + 10)); // la Nacre grimpe, pas l'humain
+  const [p, c, d] = scene('hal', 'keel', [[0, 'demol', 10, 2], [1, 'forcat', 10, 3]], { arena: 'ziggurat' }), hp = d.hp; A.ok(go(p, c, 'push', 10, 3).ok); A.deepEqual([d.x, d.y, d.prone, hp - d.hp], [10, 4, true, 1]);
+  const [w, f, g] = scene('hal', 'keel', [[0, 'rivet', 10, 4], [1, 'forcat', 10, 3]], { arena: 'ziggurat' }); A.match(E.preview(w, { u: f.id, a: 'strike', x: 10, y: 3 }).why, /Contact/); A.equal(E.marks(w, 0, 10, 4).length, 0); A.ok(E.preview(w, { u: f.id, a: 'rivet', x: 10, y: 3 }).parts.some(x => x[0] === 'Parapet'));
+  g.x = 14; g.y = 2; f.x = 8; f.y = 2; A.match(E.preview(w, { u: f.id, a: 'rivet', x: 14, y: 2 }).why, /vue/);
+});
+test('17 équipement : bottes, brassards, filet, limites', () => {
+  const r = E.starter('hal'); r[0].eq = ['boots', 'plate']; A.match(E.rosterError(r), /équipement/); r[0].eq = ['plate', 'net']; A.equal(E.rosterError(r), null); A.equal(E.cost(r), E.cost(E.starter('hal')) + 60);
+  const [s, u, e] = scene('hal', 'nac', [[0, 'mano', 9, 4], [1, 'pagure', 10, 4]]); u.eq = ['boots', 'net']; u.ch.net = 1; const hp = u.hp; go(s, u, 'strike', 10, 4); A.equal(u.hp, hp); A.equal(e.hp, 6); A.ok(E.acts(u).includes('net'));
+});
+test('Carnage : danger annoncé un round avant, colosse, nuée ; l’IA ne lit pas le futur', () => {
+  const s = E.createMatch(cfg(9, 'hal', 'nac', 'khepri', { carn: { haz: true, beast: true, swarm: true } })); E.apply(s, { a: 'ready', t: 0 }); E.apply(s, { a: 'ready', t: 1 }); A.ok(s.haz.length && s.haz.every(h => h.r === s.round + 1)); const u = s.units.find(q => q.on), z = s.haz.find(h => h.k !== 'beast'); u.x = z.x; u.y = z.y; const hp = u.hp, ev = skip(s); A.ok(ev.some(e => e.e === 'hazard')); A.ok(u.hp <= hp - 3);
+  A.equal(s.objs.filter(o => o.t === 'beast').length, 1); A.ok(s.objs.some(o => o.t === 'larva')); const c = E.clone(s); c.sim = true; const r = c.rng; skip(c); A.equal(c.rng, r);
+  const b = s.objs.find(o => o.t === 'beast'); b.hp = 1; b.x = 12; b.y = 1; const k = s.units.find(q => q.on && q.team === s.turn && q.key.startsWith('hal')) || s.units.find(q => q.on && q.team === s.turn); k.x = 13; k.y = 1; k.prone = k.snare = false; A.ok(go(s, k, 'strike', 12, 1).ok); A.equal(s.mis.beast, 1); A.ok(!s.haz.some(h => h.k === 'beast'));
+});
+test('missions : relais, cage, archives, évacuation, verrou', () => {
+  const S = (scn, o) => { const c = cfg(5, 'hal', 'keel', 'dock', { scn: { halves: 1, len: 6, recv: 0, ...scn } }); if (o) c.teams[0].roster.push(o); const s = E.createMatch(c); E.apply(s, { a: 'ready', t: 0 }); E.apply(s, { a: 'ready', t: 1 }); for (const u of s.units) if (u.team === 0 && u.on && u.id) u.on = false; s.turn = 0; const u = s.units[0]; Object.assign(u, { on: true }); return [s, u]; };
+  let [s, u] = S({ relays: [[15, 3]], goal: [['relay', 1], ['goals', 1]] }); hold(s, u); u.x = 23; u.y = 6; A.match(E.whyNot(s, u, 'score'), /relais/); u.x = 14; u.y = 3; s.objs[0].hp = 1; A.ok(go(s, u, 'strike', 15, 3).ok); A.equal(s.phase, 'play'); u.acted = false; s.turn = 0; u.x = 23; u.y = 6; s.nexus.x = 23; A.ok(go(s, u, 'score').ok); A.equal(s.phase, 'end'); A.equal(s.winner, 0);
+  [s, u] = S({ cage: [13, 6], goal: [['free']] }, { key: 'hal_mano', name: 'Captif', sk: [], held: true }); u.x = 12; u.y = 6; s.objs[0].hp = 1; go(s, u, 'strike', 13, 6); A.equal(s.winner, 0); A.ok(s.units.find(q => q.name === 'Captif').on);
+  [s, u] = S({ data: [[9, 6]], goal: [['data', 1]] }); u.x = 8; u.y = 5; go(s, u, 'move', 9, 6); A.equal(s.why, 'Objectif rempli');
+  [s, u] = S({ hold: 2, goal: [['exit', 1]] }); u.x = 23; u.y = 6; A.match(E.whyNot(s, u, 'exit'), /round 3/); s.round = 3; A.ok(go(s, u, 'exit').ok); A.equal(s.winner, 0);
+  [s, u] = S({ goal: [['goals', 1]] }); while (s.phase !== 'end') skip(s); A.equal(s.winner, 1);
+});
+test('Légendes : interdites hors Chroniques, une seule sur le terrain', () => {
+  const r = [{ key: 'hal_Lvigie', sk: [] }, ...E.starter('hal')]; A.match(E.rosterError(r, 0), /Légendes/); A.equal(E.rosterError(r, 0, 1), null); r.push({ key: 'hal_Ldemol', sk: [] }); A.match(E.rosterError(r, 0, 1), /Légendes/);
+});
+test('stabilité : modes variés joués par l’IA et rejoués à l’identique', () => {
+  const O = [{ express: true }, { tournament: true }, { carn: { haz: true, beast: true, swarm: true } }, { toss: true }]; for (let i = 0; i < 12; i++) { const c = cfg(70 + i, FACTIONS[i % 9].id, FACTIONS[(i + 4) % 9].id, ARENAS[i].id, O[i % 4]), { s, cmds } = play(c); A.equal(E.hash(E.replay(c, cmds)), E.hash(s)); if (c.tournament) A.ok(s.winner >= 0); }
 });
