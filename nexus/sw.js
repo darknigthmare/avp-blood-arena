@@ -16,7 +16,7 @@ const CACHE = 'nexus-league', FILES = [
   './src/hub.js',
   './src/life.js',
   './src/main.js',
-  './src/models.js',
+  './src/models.js', './src/sculpt.js',
   './src/names.js',
   './src/net.js',
   './src/scene.js',

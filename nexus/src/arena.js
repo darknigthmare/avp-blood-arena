@@ -30,12 +30,12 @@ const C = c => new T.Color(c);
 /** Assembleur : fusionne des primitives colorées en une seule géométrie (surf = rugosité, métal, émission, nacre). */
 export class Kit {
   constructor() { this.g = []; }
-  add(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], rough = .7, metal = 0, emit = 0, irid = 0, bone = 0, m } = {}) {
+  add(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], rough = .7, metal = 0, emit = 0, irid = 0, bone = 0, kind, m } = {}) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone(), n = g.attributes.position.count, c = C(color); g.deleteAttribute('uv');
     if (typeof s === 'number') s = [s, s, s];
     g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), new T.Vector3(...s))); if (m) g.applyMatrix4(m);
     const fill = (k, v) => { const a = new Float32Array(n * v.length); for (let i = 0; i < a.length; i++) a[i] = v[i % v.length]; g.setAttribute(k, new T.BufferAttribute(a, v.length)); };
-    fill('color', [c.r, c.g, c.b]); fill('surf', [rough, metal, emit, irid]);
+    fill('color', [c.r, c.g, c.b]); fill('surf', [rough, metal, emit, irid]); if (kind != null) fill('kind', [kind]);
     if (bone != null) { g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(n * 4).map((_, i) => i % 4 ? 0 : bone), 4)); fill('skinWeight', [1, 0, 0, 0]); }
     this.g.push(g); return this;
   }
@@ -150,9 +150,12 @@ function stadium(stage, a, G, short) {
 }
 function crowd(stage, seats, cols, G) { // foule instanciée, animée par vertex shader ; LOD par densité et maillage
   const R = rnd(4), keep = Math.min(1, stage.q.crowd / seats.flat().length);
-  const mk = lod => { const k = new Kit(), s = lod ? 5 : 9; k.add(new T.CapsuleGeometry(.2, .42, lod ? 1 : 3, s), '#ffffff', { p: [0, .42, 0], rough: .9 }); k.add(sph(.15, lod ? 5 : 9), '#c9a184', { p: [0, .98, 0], rough: .8 }); for (const x of [-1, 1]) k.add(new T.CapsuleGeometry(.06, .36, 1, lod ? 4 : 6), '#ffffff', { p: [x * .26, .62, .02], r: [0, 0, x * -.25], rough: .9 }); return k.done(); };
+  const SK = .8, mk = lod => { // buste, épaules, bras pliés, jambes, tête et cheveux ; la rugosité SK marque ce qui garde sa propre teinte
+    const k = new Kit(), s = lod ? 5 : 8, lathe = (P, n = s) => new T.LatheGeometry(P.map(p => new T.Vector2(...p)), n), arm = (a, b, r) => { const v = new T.Vector3(...b).sub(new T.Vector3(...a)), g = new T.CylinderGeometry(r * .8, r, v.length(), lod ? 3 : 5, 1, true); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.map((q, i) => (q + b[i]) / 2)); return g; };
+    k.add(lathe(lod ? [[.14, .3], [.2, .72], [.05, .86]] : [[.15, .28], [.14, .42], [.19, .62], [.205, .74], [.14, .82], [.055, .86]]), '#ffffff', { s: [1, 1, .66], rough: .9 }); for (const x of [-1, 1]) { k.add(arm([x * .08, -.2, .02], [x * .085, .34, 0], .075), '#2b2f36', { rough: SK }); k.add(arm([x * .2, .75, 0], [x * .29, .5, .06], .062), '#ffffff', { rough: .9 }); k.add(arm([x * .29, .5, .06], [x * .235, .66, .24], .05), '#ffffff', { rough: .9 }); if (!lod) k.add(sph(.05, 4), '#c9a184', { p: [x * .23, .69, .27], rough: SK }); }
+    k.add(sph(.105, lod ? 5 : 8), '#c9a184', { p: [0, .97, .01], s: [.88, 1.15, 1], rough: SK }); k.add(new T.SphereGeometry(.116, lod ? 5 : 8, lod ? 2 : 4, 0, 6.283, 0, 1.75), '#2a2019', { p: [0, .985, -.012], r: [-.35, 0, 0], s: [.9, 1.12, 1], rough: SK }); if (!lod) k.add(new T.CylinderGeometry(.052, .06, .08, 6, 1, true), '#c9a184', { p: [0, .87, 0], rough: SK }); return k.done(); };
   const mat = kitMat({ surf: { snow: 0 } }), inner = mat.onBeforeCompile; G.cheer = { value: 0 };
-  mat.onBeforeCompile = s => { inner(s); s.uniforms.uTm = clock; s.uniforms.uCh = G.cheer; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTm,uCh;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;vSurf=surf;{float r=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.2)))*43758.5);float t=uTm*(2.+r*3.)+r*40.;transformed.y+=abs(sin(t))*(.03+uCh*.45*r);if(abs(position.x)>.2)transformed.y+=uCh*.5*step(.45,position.y);transformed.x+=sin(t*.5)*.05;}`); };
+  mat.onBeforeCompile = s => { inner(s); s.uniforms.uTm = clock; s.uniforms.uCh = G.cheer; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTm,uCh;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;vSurf=surf;{float r=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.2)))*43758.5);float t=uTm*(2.+r*3.)+r*40.;transformed.y+=abs(sin(t))*(.03+uCh*.45*r);if(abs(position.x)>.2)transformed.y+=uCh*.5*step(.45,position.y);transformed.x+=sin(t*.5)*.05;}`).replace('#include <color_vertex>', `#include <color_vertex>\nif(abs(surf.x-.8)<.01)vColor.rgb=color*(.4+.75*fract(instanceMatrix[3].x*7.31+instanceMatrix[3].z*3.17));`); };
   mat.customProgramCacheKey = () => 'crowd';
   const lods = [mk(0), mk(1)], o = new T.Object3D(), pal = [...cols, '#3b4654', '#59636e', '#7a5a48', '#2a2f36', '#8d8f93'];
   G.crowd = seats.map((all, n) => { const list = all.filter(() => R() < keep), m = new T.InstancedMesh(lods[1], mat, list.length); list.forEach((p, i) => { o.position.set(...p); o.rotation.y = Math.atan2(-p[0] * .4, -p[2]) + (R() - .5) * .6; o.scale.setScalar(.9 + R() * .25); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, C(pal[(R() * pal.length) | 0]).multiplyScalar(.7 + R() * .4)); }); m.receiveShadow = true; m.lods = lods; G.side[n].add(m); return m; });

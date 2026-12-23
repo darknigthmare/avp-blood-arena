@@ -170,7 +170,7 @@ function resume() { const m = save.match; try { replay(m.cfg, m.cmds); } catch (
 async function begin(cfg, ctx, cmds = []) {
   leave(); let s; try { s = replay(cfg, cmds); } catch (e) { toast(`Match illisible : ${e.message}`); return home(); } ui.className = ''; ui.innerHTML = '';
   const m = M = { cfg, ctx, cmds: [...cmds], s, human: ctx.mode === 'replay' ? [false, false] : ctx.human, sel: null, act: null, mom: false, cur: null, log: [], cols: teamColors(cfg), n: 0 };
-  await loading(async () => { board.load(cfg, s); board.home(); }); if (m.dead) return; hud.hidden = false; build(); refresh();
+  await loading(async () => { board.load(cfg, s); board.home(); await Promise.race([board.ready, new Promise(f => setTimeout(f, 6000))]); }); if (m.dead) return; hud.hidden = false; build(); refresh();
   if (!cmds.length) { const f = board.fly(); hud.classList.add('off'); banner(ARENA[cfg.arena].name, `${s.teams[0].name} contre ${s.teams[1].name}`, '#fff'); await f; hud.classList.remove('off'); } else board.mode = 'match';
   if (m.dead) return; if (SAVED(ctx)) { save.match = { cfg, ctx, cmds: m.cmds }; store(); }
   try { await loop(m); } catch (e) { if (!m.dead) { console.error(e); if (ctx.mode === 'net') { toast(`Duel interrompu : ${e.message}`); home(); } else toast(`Erreur : ${e.message}. Le match est sauvegardé.`); } }

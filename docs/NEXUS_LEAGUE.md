@@ -58,6 +58,16 @@ Accessibilité : intensité des impacts (jusqu'à nulle), secousses, flashs, ral
 
 La mesure d'origine (0 dépôt en 36 matchs) a été faite avec une IA encore défectueuse : elle ne prouve pas à elle seule que les valeurs de la bible sont mauvaises.
 
+## Modèles
+
+Les 66 profils, les 12 Stars, la Reine et les Facehuggers sont sculptés au lancement, sans fichier 3D.
+
+- **Corps.** Muscles, carapaces et vêtements sont des volumes fondus entre eux puis maillés en une seule peau. Chaque sommet suit jusqu'à quatre os, pour des articulations souples.
+- **Armures.** Elles sont moulées sur le corps, avec leurs joints. La résille des Yautja suit la peau.
+- **Matières.** Pores, écailles, chitine, tissage, camouflage, rayures et éclats de peinture sont calculés par le shader. L'ombre des creux est cuite dans le modèle.
+- **Niveaux de détail.** Trois par profil : environ 100 000 à 360 000 triangles en gros plan, 30 000 à 115 000 en jeu, 9 000 à 36 000 au loin. La qualité basse n'utilise jamais le premier.
+- **Chargement.** La sculpture tourne dans des Workers. Le match attend au plus 6 secondes ; les modèles non prêts apparaissent ensuite, puis les gros plans.
+
 ## Mesures
 
 Entre deux ordinateurs de même niveau, donc indicatives.
@@ -74,11 +84,11 @@ Les 36 missions, 18 contrats et 12 Chroniques sont gagnés au moins une fois en 
 - **Équilibrage non atteint.** Trop de nuls. La Ruche et le Laboratoire dominent, les Marines sont en retrait, avec les valeurs exactes de la bible. Express et tournoi n'ont pas été remesurés avec ces équipes. La cible de 45 à 55 % n'est pas atteinte. Il faut des parties humaines.
 - **Pas de multijoueur en ligne classé.** Il demanderait un serveur faisant autorité, des comptes et un hébergement. Le duel à distance est amical : un joueur malveillant peut prévoir les tirages. Il a été testé entre deux onglets d'une même machine, pas entre deux réseaux. Certains routeurs bloqueront la liaison.
 - Performances mesurées seulement en rendu logiciel. Aucun essai sur carte graphique ou téléphone réel.
-- Personnages, décors et sons sont procéduraux : pas de capture de mouvement, de doublage ni de textures peintes.
-
+- Personnages, décors et sons sont procéduraux : pas de capture de mouvement, de doublage ni de textures peintes. Les visages humains restent génériques, y compris ceux des Stars.
+- Préparer les modèles de deux équipes a pris 5 à 13 secondes sur la machine de test, avec un rendu logiciel qui occupait le même processeur. Durée inconnue sur téléphone.
 - Interface et commentaire en français seulement.
 - Le mode de fer décourage la triche mais ne l'empêche pas : la sauvegarde reste modifiable dans le navigateur.
 
 ## Organisation
 
-`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `hub.js` bases · `models.js` corps et équipements · `units.js` personnages en jeu · `names.js` noms · `anim.js` gestes · `life.js` arènes vivantes · `fx.js` · `audio.js` · `voice.js` commentaire · `dev.js` panneau de test · `../sw.js` hors ligne · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.
+`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `hub.js` bases · `models.js` corps et équipements · `sculpt.js` maillage des volumes, aussi exécuté en Worker · `units.js` personnages en jeu · `names.js` noms · `anim.js` gestes · `life.js` arènes vivantes · `fx.js` · `audio.js` · `voice.js` commentaire · `dev.js` panneau de test · `../sw.js` hors ligne · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.

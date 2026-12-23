@@ -14,28 +14,48 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
 
+/** Micro-relief des personnages, par matière (KIND de sculpt.js) : hD hauteur en mètres, tC teinte, rD rugosité, mD métal. */
+const KINDS = /* glsl */`
+float h31(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float v3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0,1);return mix(mix(mix(h31(i),h31(i+e.yxx),f.x),mix(h31(i+e.xyx),h31(i+e.yyx),f.x),f.y),mix(mix(h31(i+e.xxy),h31(i+e.yxy),f.x),mix(h31(i+e.xyy),h31(i+1.),f.x),f.y),f.z);}
+vec2 cel(vec3 p){vec3 i=floor(p-.5);float a=9.,b=9.;for(int k=0;k<8;k++){vec3 q=i+vec3(k&1,k>>1&1,k>>2);float d=distance(p,q+.2+.6*vec3(h31(q),h31(q+17.),h31(q+41.)));if(d<a){b=a;a=d;}else b=min(b,d);}return vec2(a,b);}
+void kinds(int K,vec3 p,vec3 n,float cv,float px,inout vec3 c,inout float hD,inout float rD,inout float mD,inout float al){
+  float f1=1.-smoothstep(.0012,.004,px),f2=1.-smoothstep(.004,.014,px),lo=v3(p*9.),md=v3(p*31.);
+  if(K==1){c*=mix(vec3(.9,.84,.8),vec3(1.08,.98,.95),lo);c=mix(c,c*vec3(1.12,.86,.8),smoothstep(.55,.8,md)*.45);float g=v3(p*420.);hD=(g-.5)*.0005*f1;rD=(g-.5)*.15*f1+(lo-.5)*.12;}
+  else if(K==2){vec2 v=cel(p*vec3(26.,19.,26.)),s=cel(p*vec3(150.,190.,150.));float sp=smoothstep(.42,.24,v.x+(md-.5)*.28)*smoothstep(.3,.62,lo+n.z*-.18+.12);c*=mix(vec3(1.12,1.06,.95),vec3(.3,.27,.24),sp*.82);float e=smoothstep(.02,.22,s.y-s.x);c*=mix(1.,.86+.17*e,f2);hD=e*.0006*f2;rD=-.12*e*f2+(lo-.5)*.16;}
+  else if(K==3||K==10){float s=v3(p*vec3(130.,24.,60.)),t=v3(p*vec3(38.,90.,38.));float g=abs(s-.5)*2.;c*=.62+.55*g+.25*(t-.5);c=mix(c,c*vec3(.9,1.08,1.12),lo);hD=(g*.002+t*.0014)*f2*(K==10?1.7:1.);rD=(.5-g)*.24+(md-.5)*.12;}
+  else if(K==4||K==7){if(K==7){float a=v3(p*vec3(11.,14.,11.)+3.),b=v3(p*vec3(17.,21.,17.)+9.),d=v3(p*vec3(24.,30.,24.)+21.);vec3 o=c;float wv=(md-.5)*.34+(v3(p*70.)-.5)*.16;a+=wv;b-=wv;d+=wv;c=o*1.08;c=mix(c,o*vec3(1.5,1.32,1.02),smoothstep(.5,.53,a));c=mix(c,o*vec3(.62,.68,.6),smoothstep(.55,.58,b));c=mix(c,o*vec3(.26,.27,.27),smoothstep(.65,.68,d));}
+    vec3 q=p*900.;float w=(abs(n.y)>.7?sin(q.x)*sin(q.z):sin(q.y)*sin(abs(n.x)>.7?q.z:q.x));hD=w*.0003*f1;c*=1.+w*.1*f1+(lo-.5)*.24;rD=(md-.5)*.08;}
+  else if(K==5){float s=v3(p*vec3(300.,16.,300.)),t=v3(p*vec3(20.,260.,26.));float g=smoothstep(.72,.86,max(s,t));float ed=smoothstep(18.,70.,cv);c*=.78+.4*md;c=mix(c,c*1.6+.05,ed*.7);c=mix(c,vec3(.16,.12,.09)*c*3.,smoothstep(.58,.82,lo)*.4*(1.-ed));hD=-g*.0004*f1;rD=(md-.5)*.3+g*.12*f1-ed*.12;}
+  else if(K==6){float ch=smoothstep(.0,.08,v3(p*96.)*.62+md*.38+smoothstep(14.,60.,cv)*.24-.81);c*=.86+.28*lo;c=mix(c,vec3(.24,.24,.22),ch*.8);mD=ch*.85;rD=(md-.5)*.2-ch*.15;hD=-ch*.0008*f2;c*=1.-.3*smoothstep(.55,.85,v3(p*vec3(26.,7.,26.)));}
+  else if(K==8){vec2 v=cel(p*170.);float e=smoothstep(.0,.2,v.y-v.x);c*=mix(1.,.7+.36*e,f1)*(.8+.4*lo);c=mix(c,c*1.7+.012,smoothstep(16.,60.,cv)*.45);hD=e*.0006*f1;rD=(md-.5)*.24;}
+  else if(K==9){float y=p.y*46.;vec2 q=abs(fract(vec2(vSurf.w+y*.5,vSurf.w-y*.5))-.5);float d=min(q.x,q.y),w=fwidth(y)*.6;al=w>.5?1.:1.-smoothstep(.13,.13+max(w,.02),.5-max(q.x,q.y));hD=.0;c*=.8+.5*md;}
+  else if(K==11){float cr=smoothstep(.47,.5,v3(p*vec3(60.,30.,60.)))*smoothstep(.53,.5,v3(p*vec3(60.,30.,60.)));c*=mix(vec3(.72,.6,.45),vec3(1.08),smoothstep(.2,.7,lo*.6+md*.4));c*=1.-.35*cr*f2;hD=(md-.5)*.0014*f2-cr*.0006*f2;rD=(md-.5)*.2;}
+  else if(K==12){float s=v3(p*vec3(420.,40.,90.));c*=.55+.9*s;hD=s*.0009*f2;rD=(s-.5)*.3;}
+}`;
 /** Injecte grain, usure, humidité et relief procéduraux dans un matériau standard. */
 export const wet = { value: 0 }, clock = { value: 0 }, snowy = { value: 0 };
-export function surface(mat, { scale = 1, bump = .4, grime = .35, snow = 1, attr = false } = {}) {
+export function surface(mat, { scale = 1, bump = .4, grime = .35, snow = 1, attr = false, kinds = false } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uWet: wet, uSnow: snowy, uTime: clock });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${attr ? 'attribute vec4 surf;varying vec4 vSurf;' : ''}varying vec3 vOP,vWN,vWP;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;${attr ? 'vSurf=surf;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${attr ? 'attribute vec4 surf;varying vec4 vSurf;' : ''}${kinds ? 'attribute float kind;flat varying int vKind;varying vec3 vON;' : ''}varying vec3 vOP,vWN,vWP;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;${attr ? 'vSurf=surf;' : ''}${kinds ? 'vKind=int(kind+.5);vON=normal;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvec4 wpS=vec4(transformed,1.);vec3 nS=objectNormal;
       #ifdef USE_INSTANCING\nwpS=instanceMatrix*wpS;nS=mat3(instanceMatrix)*nS;\n#endif\nvWP=(modelMatrix*wpS).xyz;vWN=normalize(mat3(modelMatrix)*nS);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet,uSnow,uTime;varying vec3 vOP,vWN,vWP;${attr ? 'varying vec4 vSurf;' : ''}${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet,uSnow,uTime;varying vec3 vOP,vWN,vWP;${attr ? 'varying vec4 vSurf;' : ''}${kinds ? 'flat varying int vKind;varying vec3 vON;' : ''}${NOISE}${kinds ? KINDS : ''}
       float tri(vec3 p,vec3 n){n=pow(abs(n),vec3(4.));n/=n.x+n.y+n.z;return fbm(p.yz)*n.x+fbm(p.xz)*n.y+fbm(p.xy)*n.z;}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat gr=tri(vOP*${(2.2 * scale).toFixed(2)},normalize(vWN)+.001);
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat gr=tri(vOP*${(2.2 * scale).toFixed(2)},normalize(${kinds ? 'vON' : 'vWN'})+.001),hD=0.,rD=0.,mD=0.;
+      ${kinds ? 'float px=length(fwidth(vOP)),aD=1.;kinds(vKind,vOP,normalize(vON),length(fwidth(normalize(vON)))/max(px,1e-5),px,diffuseColor.rgb,hD,rD,mD,aD);if(aD<.5)discard;' : ''}
       diffuseColor.rgb*=1.-${grime.toFixed(2)}*smoothstep(.42,.75,gr);diffuseColor.rgb*=mix(1.,.72,uWet);
       float sn=uSnow*${snow.toFixed(2)}*smoothstep(.45,.8,vWN.y+gr*.35-.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.95),sn);`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=${attr ? 'vSurf.x' : 'roughness'};roughnessFactor=clamp(roughnessFactor+(gr-.5)*.45,.05,1.);roughnessFactor=mix(roughnessFactor,roughnessFactor*.38,uWet*(1.-sn));`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=${attr ? 'vSurf.y' : 'metalness'};metalnessFactor*=1.-sn;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float hx=dFdx(gr),hy=dFdy(gr);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
-      vec3 g=sign(dt)*(hx*r1+hy*r2);normal=normalize(max(abs(dt),1e-5)*normal-${(bump * .16).toFixed(3)}*g);}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=${attr ? 'vSurf.x' : 'roughness'};roughnessFactor=clamp(roughnessFactor+(gr-.5)*${kinds ? '.2' : '.45'}+rD,.05,1.);roughnessFactor=mix(roughnessFactor,roughnessFactor*${kinds ? '.66' : '.38'},uWet*(1.-sn));`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=${attr ? 'vSurf.y' : 'metalness'};metalnessFactor=max(metalnessFactor,mD)*(1.-sn);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float hh=gr*${(bump * (kinds ? .03 : .16)).toFixed(3)}+hD,hx=dFdx(hh),hy=dFdy(hh);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
+      vec3 g=sign(dt)*(hx*r1+hy*r2);normal=normalize(max(abs(dt),1e-5)*normal-g);}`)
       .replace('#include <emissivemap_fragment>', attr ? `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*vSurf.z;
-      {float f=1.-max(dot(normal,normalize(vViewPosition)),0.);totalEmissiveRadiance+=vSurf.w*pow(f,2.)*(.25+.2*cos(6.283*(f*1.4+vOP.y*.6+vec3(0.,.33,.67))));}` : '#include <emissivemap_fragment>');
+      {float f=1.-max(dot(normal,normalize(vViewPosition)),0.);totalEmissiveRadiance+=${kinds ? '(vKind==9?0.:vSurf.w)' : 'vSurf.w'}*pow(f,2.)*(.25+.2*cos(6.283*(f*1.4+vOP.y*.6+vec3(0.,.33,.67))));}` : '#include <emissivemap_fragment>');
   };
-  mat.customProgramCacheKey = () => [scale, bump, grime, snow, attr].join();
+  mat.customProgramCacheKey = () => [scale, bump, grime, snow, attr, kinds].join();
   return mat;
 }
 
