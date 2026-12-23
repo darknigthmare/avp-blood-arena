@@ -1,0 +1,9 @@
+// Panneau de test, ouvert par ?dev : état du match, coût du rendu, scénarios rapides. Jamais chargé en jeu normal.
+import { hash, starter, replay } from './engine.js';
+import { FACTIONS, ARENAS, WEATHERS } from './data.js';
+export function panel(g) {
+  const d = document.createElement('div'); d.id = 'dev'; const o = (l, f = x => x) => l.map(x => `<option value="${f(x)}">${f(x)}</option>`).join('');
+  d.innerHTML = `<pre></pre><div><select data-k="a">${o(FACTIONS, x => x.id)}</select> <select data-k="b">${o(FACTIONS, x => x.id)}</select> <select data-k="m">${o(ARENAS, x => x.id)}</select> <select data-k="w">${o(Object.keys(WEATHERS))}</select> <input data-k="s" value="7" size="6" aria-label="Graine"></div><button data-d="go">IA contre IA</button> <button data-d="check">Vérifier le rejeu</button> <button data-d="copy">Copier cfg+coups</button>`; document.body.append(d);
+  const v = k => d.querySelector(`[data-k=${k}]`).value; d.onclick = async e => { const k = e.target.dataset.d, m = g.M; if (k === 'go') g.begin({ seed: +v('s') >>> 0, arena: v('m'), weather: v('w'), teams: [v('a'), v('b')].map(f => ({ fac: f, roster: starter(f) })) }, { mode: 'quick', level: 1, human: [false, false] }); if (!m) return; if (k === 'check') g.toast(hash(replay(m.cfg, m.cmds)) === hash(m.s) ? 'Rejeu identique.' : 'REJEU DIVERGENT'); if (k === 'copy') navigator.clipboard?.writeText(JSON.stringify({ cfg: m.cfg, cmds: m.cmds })).then(() => g.toast('Copié.'), () => g.toast('Copie refusée.')); };
+  setInterval(() => { const i = g.stage.r.info, m = g.M; d.firstChild.textContent = `${g.stage.fps.toFixed(0)} i/s · ${i.render.calls} appels · ${(i.render.triangles / 1e3).toFixed(0)} k tri\néchelle ${g.stage.dyn.toFixed(2)} · géo ${i.memory.geometries} · tex ${i.memory.textures} · effets ${g.board.fx.live.length}${m ? `\ngraine ${m.cfg.seed} · coups ${m.cmds.length} · ${m.s.phase} r${m.s.round}\nempreinte ${hash(m.s)}` : ''}`; }, 500);
+}

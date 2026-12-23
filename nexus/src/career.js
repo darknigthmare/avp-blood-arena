@@ -13,8 +13,8 @@ const LAST = 'Abri Brume Corde Digue Écume Forge Granit Houle Ivoire Jonc Lande
 const naming = c => { for (;;) { const n = `${FIRST[die(c, FIRST.length)]} ${LAST[die(c, LAST.length)]}`; if (!c.roster.some(r => r.name === n)) return n; } };
 const CLUBS = Object.fromEntries(FACTIONS.map(f => [f.id, f.name]));
 
-export function newCareer(fac, name, seed, hard) {
-  const c = { v: SAVE_V, seed, rng: seed | 0, fac, name: name || CLUBS[fac], cash: 120, hard: !!hard, season: 1, uid: 100, infra: { med: 0, tac: 0, rec: 0, arm: 0, arc: 0 }, ev: [], tapes: [], news: [], titles: 0, roster: [] };
+export function newCareer(fac, name, seed, hard, iron) {
+  const c = { v: SAVE_V, seed, rng: seed | 0, fac, name: name || CLUBS[fac], cash: 120, hard: !!(hard || iron), iron: !!iron, season: 1, uid: 100, infra: { med: 0, tac: 0, rec: 0, arm: 0, arc: 0 }, ev: [], tapes: [], news: [], titles: 0, hist: [], hall: [], staff: [], roster: [] };
   for (const r of starter(fac)) c.roster.push({ key: r.key, name: naming(c), sk: [], eq: [], xp: 0, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 });
   season(c); return c;
 }
@@ -47,7 +47,7 @@ export function fieldRoster(c) {
 }
 export function matchCfg(c, m) {
   const rival = f => starter(f).map((r, i) => i < Math.min(6, (c.season - 1) * 2) ? { ...r, sk: [SKILLS[(i * 3 + c.season) % SKILLS.length]].filter(k => UNITS[r.key].pas !== k) } : r); // les autres clubs progressent aussi
-  return { seed: seedOf(c, m), arena: arenaOf(c, m), tournament: c.stage !== 'league', toss: m.includes(0), teams: m.map(i => ({ fac: c.teams[i].fac, name: c.teams[i].name, mom: i === 0 && !c.nomom ? c.infra.tac : 0, roster: i === 0 ? fieldRoster(c) : rival(c.teams[i].fac) })) };
+  return { seed: seedOf(c, m), arena: arenaOf(c, m), tournament: c.stage !== 'league', toss: m.includes(0), teams: m.map(i => ({ fac: c.teams[i].fac, name: c.teams[i].name, ...(i === 0 && c.color && { color: c.color }), mom: i === 0 && !c.nomom ? c.infra.tac : 0, roster: i === 0 ? fieldRoster(c) : rival(c.teams[i].fac) })) };
 }
 function record(c, m, g) {
   c.results.push({ season: c.season, day: c.day, stage: c.stage, m, g: g.slice(0, 2), w: g[2] ?? (g[0] === g[1] ? -1 : g[0] > g[1] ? 0 : 1) });
@@ -63,17 +63,17 @@ export function closeDay(c, s, m, others) {
   const rep = { lines: [], levels: [] };
   if (s) {
     const me = m.indexOf(0), g = [...s.teams.map(t => t.score), s.winner]; record(c, m, g);
-    const won = s.winner === me, draw = s.winner === -1, gain = 70 + (won ? 20 : draw ? 10 : 0) + 0, k = CONTRACTS[c.contract], paid = k?.f(s, me) ? 10 : 0, fee = upkeep(c); c.contract = null;
+    const won = s.winner === me, draw = s.winner === -1, gain = s.forfeit ? 0 : 70 + (won ? 20 : draw ? 10 : 0), k = CONTRACTS[c.contract], paid = !s.forfeit && k?.f(s, me) ? 10 : 0, fee = upkeep(c); c.contract = null;
     c.cash = Math.max(0, c.cash + gain + paid - fee); rep.lines.push(`Recettes +${gain}, entretien −${fee}.${k ? paid ? ` Contrat rempli, +${paid}.` : ' Contrat manqué.' : ''}`);
     for (const r of c.roster) if (r.out) r.out--;
     for (const u of s.units.filter(u => u.team === me)) {
       const r = c.roster.find(q => q.uid === u.uid); if (!r) continue;
       const before = XP.filter(x => r.xp >= x).length;
-      if (u.on || u.out || u.goals) { r.games++; r.goals += u.goals; r.xp += Math.min(6, 2 + 2 * u.goals + Math.min(1, u.inters) + Math.min(1, u.recs)); }
+      if (u.on || u.out || u.goals) { r.games++; r.goals += u.goals; r.kos = (r.kos || 0) + u.kos; r.xp += Math.min(6, 2 + 2 * u.goals + Math.min(1, u.inters) + Math.min(1, u.recs)) + (hasStaff(c, 'coach') ? 1 : 0); }
       if (XP.filter(x => r.xp >= x).length > before && r.sk.length < 3) rep.levels.push(r.uid);
       if (u.out) {
         const n = die(c, 100) + 1; let [txt, k, scar] = injury(n);
-        if (n >= 99 && c.hard) { c.roster.splice(c.roster.indexOf(r), 1); rep.lines.push(`${r.name} est mort au combat.`); continue; }
+        if (n >= 99 && c.hard) { c.roster.splice(c.roster.indexOf(r), 1); honour(c, r, 'mort au combat'); rep.lines.push(`${r.name} est mort au combat.`); continue; }
         if (scar) r.scar = true; r.out = Math.max(r.scar && !scar && k ? k + 1 : k, 0); if (r.out && !r.scar && c.infra.med > 2) r.out--;
         rep.lines.push(`${r.name} : ${txt.toLowerCase()} (${n})${r.out ? `, absent ${r.out} match${r.out > 1 ? 's' : ''}` : ''}.`);
       }
@@ -81,10 +81,11 @@ export function closeDay(c, s, m, others) {
     c.pending = [...(c.pending || []), ...rep.levels];
   }
   for (const [mm, g] of others) record(c, mm, g);
-  c.day++;
+  c.day++; const was = c.stage;
   if (c.stage === 'league' && c.day >= 7) { const q = table(c).slice(0, 4).map(t => t.i); c.stage = 'semi'; c.cal[c.day] = [[q[0], q[3]], [q[1], q[2]]]; rep.lines.push(q.includes(0) ? 'Qualification pour les demi-finales !' : 'Saison terminée hors du carré final.'); }
   else if (c.stage === 'semi') { const w = c.results.slice(-2).map(r => winnerOf(c, r)); c.stage = 'final'; c.cal[c.day] = [w]; }
   else if (c.stage === 'final') { const w = winnerOf(c, c.results.at(-1)); c.stage = 'done'; c.champion = w; if (w === 0) { c.titles++; c.cash += 100; } rep.lines.push(`${c.teams[w].name} remporte la saison ${c.season}.`); }
+  if (was === 'final' && c.stage === 'done') { const T = table(c), i = T.findIndex(t => t.i === 0), t = T[i]; (c.hist ||= []).push({ season: c.season, rank: i + 1, champ: c.teams[c.champion].name, won: c.champion === 0, w: t.w, d: t.d, l: t.l, gf: t.gf, ga: t.ga }); }
   if (s) c.nomom = false; c.news = rep.lines; return rep;
 }
 const winnerOf = (c, r) => r.m[Math.max(0, r.w)]; // les phases finales ne finissent jamais à égalité : prolongations, dépôts, tirage enregistré
@@ -92,7 +93,22 @@ const winnerOf = (c, r) => r.m[Math.max(0, r.w)]; // les phases finales ne finis
 export const CAP = 1250;
 export const keepCost = r => Math.ceil(cost([r]) * (1 + .1 * XP.filter(x => r.xp >= x).length));
 export const keepTotal = c => c.roster.reduce((n, r) => n + keepCost(r), 0);
-export function nextSeason(c) { if (keepTotal(c) > CAP) return `Budget de retenue dépassé (${keepTotal(c)} / ${CAP}) : cédez des joueurs.`; c.season++; season(c); for (const r of c.roster) r.out = 0; return null; }
+export function nextSeason(c) { if (keepTotal(c) > CAP) return `Budget de retenue dépassé (${keepTotal(c)} / ${CAP}) : cédez des joueurs.`; const low = (c.hist || []).at(-1)?.rank >= 7; c.season++; season(c); for (const r of c.roster) r.out = 0; c.news = low ? [`Le Circuit verse ${AID} crédits d’aide aux clubs mal classés.`] : []; if (low) c.cash += AID; return null; }
+const AID = 40;
+/** Reconversion : un vétéran quitte le terrain et rejoint l'encadrement, deux postes au plus. */
+export const STAFF = { coach: ['Entraîneur', '+1 expérience par match joué.'], soin: ['Soigneur', 'Soins 6 crédits moins chers.'], oeil: ['Recruteur', 'Profils 5 % moins chers.'] };
+export const hasStaff = (c, k) => (c.staff || []).some(x => x.job === k);
+export const canRetire = (c, r) => r.xp >= XP[2] && c.roster.length > 7 && (c.staff || []).length < 2;
+const honour = (c, r, fate) => { c.hall = [{ name: r.name, key: r.key, games: r.games || 0, goals: r.goals || 0, kos: r.kos || 0, season: c.season, fate }, ...(c.hall || [])].slice(0, 40); };
+export function retire(c, uid, job) { const r = c.roster.find(q => q.uid === uid); if (!r || !STAFF[job]) return 'Introuvable.'; if (!canRetire(c, r)) return 'Il faut 25 points d’expérience, huit joueurs et un poste libre.'; if (hasStaff(c, job)) return 'Poste déjà occupé.'; c.roster.splice(c.roster.indexOf(r), 1); c.pending = (c.pending || []).filter(x => x !== uid); (c.staff ||= []).push({ name: r.name, job }); honour(c, r, STAFF[job][0].toLowerCase()); return null; }
+export const EMBLEMS = ['◆', '▲', '●', '✚', '★', '⬢', '☾', '⚑'];
+export const COLORS = ['#f28a1e', '#2fd6c3', '#e8c04a', '#8aa7ff', '#d8344a', '#b06bff', '#5fd0ff', '#8fd14a', '#ff7ab8', '#f3f6f8'];
+const FROM = { human: ['des docks de Sarn', 'd’un convoi démantelé', 'du Bloc 9', 'des ateliers de Khepri', 'd’une équipe juniors', 'de Port-Veyle, avant la quarantaine'], ardean: ['des Terrasses de Maar', 'd’un nid sans nom', 'de l’Ossuaire', 'd’une lignée déchue', 'des falaises de Veyr'], nacre: ['du Haut-Bassin', 'd’une mue tardive', 'des coques de Meridian', 'd’un banc dispersé'], auto: ['d’une chaîne arrêtée', 'du Synode mineur', 'd’un lot réformé', 'd’un musée fermé'], fungus: ['de la Canopée Basse', 'd’une souche abattue', 'd’une cave de Sarn', 'd’un cargo oublié'] };
+const WHY = ['veut racheter une dette', 'cherche quelqu’un dans les tribunes', 'ne sait rien faire d’autre', 'a promis un titre à sa famille', 'fuit un ancien employeur', 'veut son nom sur l’écran géant', 'compte les matchs jusqu’à la retraite', 'n’a jamais perdu, à l’entraînement', 'joue pour ceux qui sont tombés'];
+/** Origine, motivation et aptitude : dérivées de l'identité du joueur, donc valables pour les anciennes sauvegardes. */
+export const bio = (c, r) => { const n = Math.abs(Math.imul(r.uid + 7, 2654435761) ^ c.seed) >>> 3, f = FROM[UNITS[r.key].species]; return { from: f[n % f.length], why: WHY[(n >> 4) % WHY.length], gift: r.sk.length < 3 ? skillChoice(c, r)[0] : null }; };
+/** Forfait d'un match engagé : défaite 3 à 0, sans recette ni expérience. */
+export function forfeit(c, s, m) { const me = m.indexOf(0), z = structuredClone(s); z.teams[me].score = 0; z.teams[1 - me].score = 3; z.winner = 1 - me; z.forfeit = true; for (const u of z.units) Object.assign(u, { on: false, out: false, goals: 0, inters: 0, recs: 0, kos: 0 }); z.stats[me].goals = 0; z.stats[1 - me].goals = 1; return z; }
 export const CONTRACTS = {
   goals: { t: 'Déposer deux fois', f: (s, me) => s.stats[me].goals >= 2 }, wall: { t: 'N’encaisser aucun dépôt', f: (s, me) => !s.stats[1 - me].goals },
   clean: { t: 'Finir avec six unités debout', f: (s, me) => s.units.filter(u => u.team === me && u.on).length >= 6 }, steal: { t: 'Intercepter ou reprendre le Nexus', f: (s, me) => s.units.some(u => u.team === me && u.inters + u.recs) },
@@ -123,7 +139,7 @@ export function skillChoice(c, r) {
   return [pool[i], pool[(i + 3) % pool.length]];
 }
 export function learn(c, uid, k) { const r = c.roster.find(q => q.uid === uid); if (r && r.sk.length < 3 && skillChoice(c, r).includes(k)) r.sk.push(k); c.pending = (c.pending || []).filter(x => x !== uid); }
-export const priceOf = (c, key) => Math.ceil(UNITS[key].cost * (1 - .05 * c.infra.rec));
+export const priceOf = (c, key) => Math.ceil(UNITS[key].cost * (1 - .05 * (c.infra.rec + (hasStaff(c, 'oeil') ? 1 : 0))));
 export function hire(c, key) {
   const d = UNITS[key], p = priceOf(c, key);
   if (d.fac !== c.fac) return 'Profil d’une autre faction.'; if (c.roster.length >= 12) return 'Effectif complet (12).';
@@ -131,7 +147,7 @@ export function hire(c, key) {
   c.cash -= p; c.roster.push({ key, name: naming(c), sk: [], eq: [], xp: 0, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 }); return null;
 }
 export function release(c, uid) { if (c.roster.length <= 7) return 'Sept unités minimum.'; const i = c.roster.findIndex(r => r.uid === uid); if (i < 0) return 'Introuvable.'; c.cash += Math.floor(UNITS[c.roster[i].key].cost * .4); c.roster.splice(i, 1); return null; }
-export const careCost = c => 30 - 6 * c.infra.med;
+export const careCost = c => 30 - 6 * c.infra.med - (hasStaff(c, 'soin') ? 6 : 0);
 export function treat(c, uid) { const r = c.roster.find(q => q.uid === uid); if (!r || (!r.out && !r.scar)) return 'Rien à soigner.'; if (c.cash < careCost(c)) return 'Fonds insuffisants.'; c.cash -= careCost(c); if (r.out) r.out--; else r.scar = false; return null; }
 export const INFRA = { med: ['Infirmerie', 'Soins 6 crédits moins chers par niveau ; au niveau 3, un match d’absence en moins.'], tac: ['Salle tactique', 'Commence chaque match avec 1 Élan par niveau.'], rec: ['Recrutement', 'Profils 5 % moins chers par niveau.'], arm: ['Armurerie', 'Deux équipements de plus par niveau, puis un rabais.'], arc: ['Archives', 'Garde un match à revoir par niveau.'] };
 export const infraCost = (c, k) => 80 * (c.infra[k] + 1);
@@ -151,6 +167,8 @@ export function parseSave(txt) {
     if (c.roster.some(r => UNITS[r.key]?.fac !== c.fac || !Array.isArray(r.sk) || typeof r.name !== 'string') || !Number.isFinite(c.cash) || c.teams.some(t => !FAC[t.fac] || typeof t.name !== 'string')) throw Error('Effectif invalide.');
   }
   if (c && (c.roster.some(r => r.eq && (!Array.isArray(r.eq) || r.eq.some(e => !EQUIP[e]))) || !Array.isArray(c.lots) || !Array.isArray(c.results) || !Array.isArray(c.ev))) throw Error('Carrière invalide.');
+  if (c && (['hist', 'hall', 'staff'].some(k => c[k] && !Array.isArray(c[k])) || c.staff?.some(x => !STAFF[x?.job] || typeof x.name !== 'string') || c.hall?.some(x => !UNITS[x?.key]) || c.color && !COLORS.includes(c.color) || c.badge && !EMBLEMS.includes(c.badge))) throw Error('Carrière invalide.');
+  if (o.forms && Object.entries(o.forms).some(([f, l]) => !FAC[f] || !Array.isArray(l) || l.some(p => !Array.isArray(p) || !p.every(Number.isInteger)))) throw Error('Formations invalides.');
   for (const [id, k] of Object.entries(o.camps || {})) if (!CAMPAIGNS[id] || k.id !== id || !FAC[k.fac] || !Number.isInteger(k.step) || !k.up || !k.flags || ![k.hurt, k.side, k.ev, k.log].every(Array.isArray) || !Number.isFinite(k.cash)) throw Error('Campagne invalide.');
   if (o.stars && !(Array.isArray(o.stars) && o.stars.every(x => UNITS[x]?.star))) throw Error('Légendes invalides.');
   return o;

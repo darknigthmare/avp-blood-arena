@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Kit, kitMat, pos } from './arena.js';
-import { UNITS, FAC } from './data.js';
+import { UNITS, FAC, ACTIONS } from './data.js';
+import { clipFor, named, blend } from './anim.js';
 
 const PI = Math.PI;
 // Squelette commun : nom, parent, décalage au repos (échelle 1 = humain de 1,9 m)
@@ -180,49 +181,67 @@ function geos(key) {
 }
 export const preload = keys => keys.forEach(geos);
 
+const RISE = { k: [[.5, { c: [.75, .2, 0], n: [-.3, 0, 0], A: [-1.1, 0, -.2], F: [-.1], B: [-.6, 0, .3], E: [-.8], L: [-1.3], S: [1.4], R: [.1], T: [1.4], Y: -.3 }]] };
 export class Actor {
-  constructor(key, color) {
-    const d = this.d = UNITS[key], { bones, g } = geos(key); mat ||= kitMat({ surf: { snow: .35, bump: .5, grime: .22 } }); this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); this.scale = (d.species === 'nacre' ? 1.02 : 1.16) * KIND[d.species][2] * (SIZE[d.look] || 1) * (d.star ? 1.08 : 1); this.body.scale.setScalar(this.scale);
+  constructor(key, color, away = 0) {
+    const d = this.d = UNITS[key], { bones, g } = geos(key); mat ||= kitMat({ surf: { snow: .35, bump: .5, grime: .22 } }); this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); this.heavy = d.f >= 5 || (SIZE[d.look] || 1) >= 1.16; this.scale = (d.species === 'nacre' ? 1.02 : 1.16) * KIND[d.species][2] * (SIZE[d.look] || 1) * (d.star ? 1.08 : 1); this.body.scale.setScalar(this.scale);
     this.b = {}; const B = bones.map(([n, p, x, y, z]) => { const b = new T.Bone(); b.position.set(x, y, z); b.rest = b.position.clone(); this.b[n] = b; return b; }); bones.forEach(([, p], i) => (p < 0 ? this.body : B[p]).add(B[i])); this.body.updateMatrixWorld(true);
     this.body.scale.setScalar(1); this.root.updateMatrixWorld(true); const sk = new T.Skeleton(B); this.mat = mat;
     this.lods = g.map((x, i) => { const m = new T.SkinnedMesh(x, mat); m.bind(sk, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.visible = i === 0; this.body.add(m); return m; }); this.body.scale.setScalar(this.scale);
-    this.ring = new T.Mesh(new T.PlaneGeometry(2.1, 2.1), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new T.Color(color) }, s: { value: 0 }, t: { value: 0 }, hp: { value: 1 }, dim: { value: 1 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform vec3 c;uniform float s,t,hp,dim;void main(){float r=length(v),a=atan(v.x,-v.y)/6.28318+.5;float w=fwidth(r);float ring=smoothstep(.72-w,.72,r)*smoothstep(.86+w,.86,r);vec3 k=a<hp?c*1.5:vec3(.05);float g=smoothstep(.95,.2,r)*.2;float o=s*smoothstep(.05,0.,abs(r-.93))*(.6+.4*sin(t*5.+a*50.));gl_FragColor=vec4(k*ring*dim+c*g*dim+vec3(1.6)*o,max(max(ring*.9,g),o)*(.35+.65*dim));}` }));
+    this.ring = new T.Mesh(new T.PlaneGeometry(2.1, 2.1), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new T.Color(color) }, s: { value: 0 }, t: { value: 0 }, hp: { value: 1 }, dim: { value: 1 }, sq: { value: away } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;uniform vec3 c;uniform float s,t,hp,dim,sq;void main(){float r=mix(length(v),(abs(v.x)+abs(v.y))*.86,sq),a=atan(v.x,-v.y)/6.28318+.5;float w=fwidth(r);float ring=smoothstep(.72-w,.72,r)*smoothstep(.86+w,.86,r);vec3 k=a<hp?c*1.5:vec3(.05);float g=smoothstep(.95,.2,r)*.2;float o=s*smoothstep(.05,0.,abs(r-.93))*(.6+.4*sin(t*5.+a*50.));gl_FragColor=vec4(k*ring*dim+c*g*dim+vec3(1.6)*o,max(max(ring*.9,g),o)*(.35+.65*dim));}` }));
     this.ring.rotation.x = -PI / 2; this.ring.position.y = .04; this.root.add(this.ring); this.ring.renderOrder = 3; this.phase = Math.random() * 9; this.yaw = 0; this.walk = 0; this.speed = 0; this.act = null; this.fall = 0; this.gone = 0; this.state = {}; this.veil = 0;
   }
-  play(name, dur = .7) { this.act = { name, t: 0, dur }; }
+  /** Joue le geste d'une action ou un clip nommé. Renvoie le délai avant le contact, en secondes de jeu. */
+  play(name, dur) {
+    const old = { melee: 'strike', shoot: 'rivet', special: 'order', hit: 'hitF', cheer: null, throw: 'pass' }, n = this.n = (this.n || 0) + 1; let c;
+    if (name === 'cheer') c = named(this.d, this.d.species === 'nacre' ? 'cheerFists' : { ardean: 'cheerBow', fungus: 'cheerFists', auto: 'cheerBow' }[this.d.species] || ['cheerFists', 'cheerChest'][n % 2]);
+    else c = name in ACTIONS || old[name] in ACTIONS ? clipFor(this.d, old[name] || name, n) : named(this.d, old[name] || name);
+    const d = dur || c.d * (this.heavy ? 1.18 : 1); this.act = { c, t: 0, dur: d, mir: c.mir ?? (n % 2 === 0 && ['hitF', 'hitS', 'dodge'].includes(name)), leap: name === 'leap', loop: name === 'cheer' ? Math.max(1, Math.round((dur || c.d) / c.d)) : 1 }; return d * (c.h || .5);
+  }
   face(p) { this.yaw = Math.atan2(p.x - this.root.position.x, p.z - this.root.position.z); }
   update(dt, t, cam) {
-    const b = this.b, S = this.state, w = t + this.phase, crab = this.d.species === 'nacre', glide = this.d.species === 'auto', R = (n, x = 0, y = 0, z = 0) => b[n].rotation.set(x, y, z);
-    let dy = this.yaw - this.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.body.rotation.y += dy * Math.min(1, dt * 11);
-    this.fall += ((S.prone || S.out ? 1 : 0) - this.fall) * Math.min(1, dt * 7); this.moving = (this.moving || 0) + ((this.speed > .1 ? 1 : 0) - (this.moving || 0)) * Math.min(1, dt * 10); this.walk += this.speed * dt * (crab ? 3.4 : 2.1);
-    const m = this.moving, q = this.walk, a = this.act; let k = 0, kn = ''; if (a) { a.t += dt; k = Math.min(1, a.t / a.dur); kn = a.name; if (k >= 1) this.act = null; }
-    const hit = Math.sin(Math.min(1, k * 1.5) * PI), wind = k < .35 ? k / .35 : 1 - (k - .35) / .65, blow = k < .35 ? -k / .35 : Math.min(1, (k - .35) / .15) * (1 - Math.max(0, k - .6) / .4), br = Math.sin(w * 1.7);
-    if (crab) {
-      b.hips.position.y = b.hips.rest.y - this.fall * .42 + br * .02 + Math.abs(Math.sin(q * 2)) * .04 * m; R('hips', (kn === 'hit' ? -.35 * hit : 0) + (kn === 'melee' ? -.3 * blow : 0) + (kn === 'shoot' ? .3 * wind : 0), kn === 'special' ? Math.sin(k * PI) * .5 : 0, this.fall * 2.75); b.hips.position.z = kn === 'melee' ? blow * .5 : 0;
-      for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1, p = q * 2 + (i % 2 ^ (i >> 1) % 2 ? PI : 0); R('g' + i, 0, Math.sin(p) * .38 * m, s * (Math.max(0, Math.cos(p)) * .42 * m + .03 * Math.sin(w * 2 + i)) + this.fall * s * .5); R('h' + i, 0, 0, -s * this.fall * 1.1); }
-      const g = S.guard ? .75 : 0, c = S.carry ? .85 : 0; for (const s of ['L', 'R']) { const e = s === 'L' ? 1 : -1; R('a' + s, -.35 - g * .5 - c * .9 + br * .05 - blow * .5 * (kn === 'melee') - (kn === 'cheer' ? hit * .9 : 0), e * (.35 - g * .5 - c * .55 + (kn === 'melee' ? -blow * .7 : 0)), 0); R('f' + s, .2 + Math.sin(w * 1.3 + e) * .06, -e * (.5 + g * .4 + c * .3), 0); } R('head', 0, Math.sin(w * .6) * .25, 0); R('tail', Math.sin(w) * .08, Math.sin(q * 2) * .12 * m, 0);
+    const b = this.b, S = this.state, w = t * (this.heavy ? .8 : 1) + this.phase, sp = this.d.species, crab = sp === 'nacre', glide = sp === 'auto', heron = sp === 'ardean', loose = sp === 'fungus', H = this.heavy ? 1 : 0;
+    let dy = this.yaw - this.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.body.rotation.y += dy * Math.min(1, dt * (H ? 7.5 : 11)); this.lean = (this.lean || 0) + (Math.max(-1, Math.min(1, dy)) * .22 * (this.moving || 0) - (this.lean || 0)) * Math.min(1, dt * 8);
+    const down = S.prone || S.out ? 1 : 0; this.fall += (down - this.fall) * Math.min(1, dt * (down ? 9 : 3.4)); if (this.fall < .01) this.fall = 0;
+    this.moving = (this.moving || 0) + ((this.speed > .1 ? 1 : 0) - (this.moving || 0)) * Math.min(1, dt * 10); const q0 = this.walk; this.walk += this.speed * dt * (crab ? 3.4 : H ? 1.75 : loose ? 1.9 : 2.1) / Math.sqrt(this.scale / 1.2);
+    const m = this.moving, q = this.walk, F = this.fall, run = Math.min(1, this.speed / 7), br = Math.sin(w * 1.7), tired = 1 + (1 - (S.hp ?? 1)) * 1.6; if (m > .4 && !glide && Math.floor(q0 / PI) !== Math.floor(q / PI)) this.onStep?.(this, Math.floor(q / PI) % 2 ? 1 : -1);
+    let k = 0; const a = this.act; if (a) { a.t += dt; k = Math.min(1, a.t / a.dur); if (k >= 1) this.act = null; } else if (!m && !F && !S.carry && !S.guard && cam && Math.random() < dt * .09) this.play(['idleLook', 'idleCheck', 'idleRoll', 'idleShift'][Math.random() * 4 | 0]);
+    let look = 0, tilt = 0; if (S.look && !F) { const x = S.look.x - this.root.position.x, z = S.look.z - this.root.position.z, y = Math.atan2(x, z) - this.body.rotation.y; look = Math.atan2(Math.sin(y), Math.cos(y)); look = Math.abs(look) > 2.2 ? 0 : Math.max(-.95, Math.min(.95, look)); tilt = Math.hypot(x, z) < 3 ? .12 : 0; } this.lk = (this.lk || 0) + (look - (this.lk || 0)) * Math.min(1, dt * 4);
+    let P; if (crab) {
+      const g = S.guard ? .75 : 0, c = S.carry ? .85 : 0; P = { c: [0, 0, this.lean], n: [0, Math.sin(w * .6) * .16 + this.lk * .5, 0], t: [Math.sin(w) * .08, Math.sin(q * 2) * .12 * m, 0], X: 0, Y: br * .02 * tired + Math.abs(Math.sin(q * 2)) * .04 * m, Z: 0,
+        B: [-.35 - g * .5 - c * .9 + br * .05, .35 - g * .5 - c * .55, 0], A: [-.35 - g * .5 - c * .9 + br * .05, -(.35 - g * .5 - c * .55), 0], E: [.2 + Math.sin(w * 1.3 + 1) * .06, -(.5 + g * .4 + c * .3), 0], F: [.2 + Math.sin(w * 1.3 - 1) * .06, .5 + g * .4 + c * .3, 0] };
+      if (a) blend(P, a.c, a.loop > 1 ? k * a.loop % 1 : k, a.mir);
+      for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1, p = q * 2 + (i % 2 ^ (i >> 1) % 2 ? PI : 0), cu = Math.sin(w * 9 + i * 2) * F * .12; b['g' + i].rotation.set(0, Math.sin(p) * .38 * m, s * (Math.max(0, Math.cos(p)) * .42 * m + .03 * Math.sin(w * 2 + i) - P.Y * .9) + F * s * .5 + cu); b['h' + i].rotation.set(0, 0, -s * F * 1.1 + s * P.Y * 1.1); }
+      P = { hips: [P.c[0], P.c[1], P.c[2] + F * 2.75], head: P.n, aL: P.B, fL: P.E, aR: P.A, fR: P.F, tail: P.t, X: P.X, Y: P.Y - F * .42, Z: P.Z };
     } else {
-      const heron = this.d.species === 'ardean', run = Math.min(1, this.speed / 7), st = Math.sin(q), sw = .55 + .35 * run;
-      b.hips.position.y = b.hips.rest.y + br * .012 + (glide ? .1 + Math.sin(w * 1.3) * .035 : Math.abs(Math.cos(q)) * .06 * m - .03 * m) - this.fall * (b.hips.rest.y - .2) - (S.guard ? .12 : 0); b.hips.position.z = -this.fall * .25 + (kn === 'melee' ? blow * .32 : 0);
-      R('hips', this.fall * -1.45 + (.2 + run * .16) * m * (glide ? .8 : .5) + (kn === 'hit' ? -.3 * hit : 0), kn === 'melee' ? -blow * .35 : 0, 0); R('chest', (S.guard ? .22 : .04) + .1 * m + br * .015 + (kn === 'melee' ? blow * .35 : 0) - (kn === 'throw' ? blow * -.3 : 0), -st * .16 * m + (kn === 'melee' ? blow * .5 : 0) + (kn === 'throw' ? blow * .5 : 0), 0); R('head', -.06 - (heron ? Math.sin(q * 2) * .1 * m : 0), Math.sin(w * .5) * .3 * (1 - m), 0);
-      const kb = heron ? -1 : 1, g = S.guard ? .35 : 0; R('lL', glide ? 0 : -st * sw * m - g - (heron ? .3 : 0), 0, .03); R('lR', glide ? 0 : st * sw * m - g * .3 - (heron ? .3 : 0), 0, -.03); R('sL', kb * (Math.max(0, Math.cos(q)) * .95 * m + g + (heron ? -.35 : .04)) * (heron ? -1 : 1) * (heron ? 1 : 1)); R('sR', kb * (Math.max(0, -Math.cos(q)) * .95 * m + g + (heron ? -.35 : .04)) * (heron ? -1 : 1)); if (heron) { b.sL.rotation.x = .55 - .25 * Math.max(0, Math.cos(q)) * m; b.sR.rotation.x = .55 - .25 * Math.max(0, -Math.cos(q)) * m; }
-      let al = [st * .6 * m + .05 * br, 0, .14], ar = [-st * .6 * m - .25, 0, -.14], fl = -.25 - .7 * m * run, fr = -.45 - .5 * m * run;
-      if (S.guard) { al = [-1.05, -.35, .1]; ar = [-1.1, .35, -.1]; fl = -1.2; fr = -1; } if (S.carry) { al = [-.75, -.55, .1]; fl = -1.25; if (!m) { ar = [-.75, .55, -.1]; fr = -1.2; } }
-      if (kn === 'melee') { ar = [-1.1 - blow * 1.3 + (k < .35 ? -1.1 * k : 0), blow * .4, -.4 + blow * .4]; fr = -.9 + blow * .75; al = [-.6 - blow * .3, 0, .4]; } else if (kn === 'shoot') { const u = Math.min(1, k * 5) * (1 - Math.max(0, k - .75) * 4); ar = [-1.42 * u - (k > .3 && k < .45 ? .22 : 0), .15, -.05]; fr = -.12; al = [-1.3 * u, -.6, 0]; fl = -.4; } else if (kn === 'throw') { ar = [-2.6 + blow * 1.6, 0, -.2]; fr = -.9 + blow * .8; } else if (kn === 'cheer') { ar = al = null; } else if (kn === 'special') { const u = Math.sin(k * PI); ar = [-.4 - u * 1.9, 0, -.2 - u * .3]; al = [-.4 - u * 1.9, 0, .2 + u * .3]; fl = fr = -.4; } else if (kn === 'pick') { const u = Math.sin(k * PI); b.chest.rotation.x += u * 1; b.hips.position.y -= u * .3; al = [-.9 * u, 0, 0]; ar = [-.9 * u, 0, 0]; }
-      if (!al) { const u = Math.sin(Math.min(1, k * 4) * PI / 2) * (1 - Math.max(0, k - .85) * 6), h = Math.abs(Math.sin(k * 14)); al = [-2.8 * u, 0, .3]; ar = [-2.8 * u, 0, -.3]; fl = fr = -.3 - h * .4; b.hips.position.y += h * .16; }
-      if (this.fall > .3) { al = [-.3, 0, 1.1 * this.fall]; ar = [-.3, 0, -1.1 * this.fall]; } R('aL', ...al); R('aR', ...ar); R('fL', fl); R('fR', fr); R('prop', kn === 'shoot' ? 1.5 : kn === 'melee' ? 1 : this.d.look === 'archer' ? .5 : .95); R('back', .05 + (.3 + run * .3) * m + Math.sin(w * 2.2) * .03);
+      const st = Math.sin(q), sw = (.55 + .35 * run) * (H ? .85 : 1), g = S.guard ? .35 : 0, kb = Math.max(0, Math.cos(q)) * .95 * m, kc = Math.max(0, -Math.cos(q)) * .95 * m, sway = loose ? Math.sin(q) * .14 * m + Math.sin(w * .9) * .05 : 0;
+      P = { X: 0, Y: br * .012 * tired + (glide ? .1 + Math.sin(w * 1.3) * .035 : (Math.abs(Math.cos(q)) * .06 - .03) * m * (1 + H * .7)) - (S.guard ? .12 : 0), Z: 0, p: [(.2 + run * .16) * m * (glide ? .8 : .5), 0, this.lean + sway], c: [(S.guard ? .22 : .04) + .1 * m + br * .018 * tired + (1 - (S.hp ?? 1)) * .1, -st * .16 * m, (H ? Math.sin(q) * .06 * m : 0) - sway * .6], n: [-.06 + tilt - (heron ? Math.sin(q * 2) * .1 * m : 0), Math.sin(w * .5) * .16 * (1 - m) + this.lk, 0],
+        L: [glide ? 0 : -st * sw * m - g, 0, .03 + H * .05], R: [glide ? 0 : st * sw * m - g * .3, 0, -.03 - H * .05], S: [kb + g + .04], T: [kc + g + .04], B: [st * .6 * m + .05 * br, 0, .14 + H * .1], A: [-st * .6 * m - .25, 0, -.14 - H * .1], E: [-.25 - .7 * m * run], F: [-.45 - .5 * m * run], w: this.d.look === 'archer' ? .5 : .95 };
+      if (S.guard) Object.assign(P, { B: [-1.05, -.35, .1], A: [-1.1, .35, -.1], E: [-1.2], F: [-1] }); if (S.carry) { P.B = [-.75, -.55, .1]; P.E = [-1.25]; if (!m) { P.A = [-.75, .55, -.1]; P.F = [-1.2]; } }
+      if (a) blend(P, a.c, a.loop > 1 ? k * a.loop % 1 : k, a.mir);
+      const up = down ? 0 : Math.sin(Math.min(1, F * 1.15) * PI) * .9; if (up > .02) blend(P, RISE, .5 * up); // relevé : un genou, une main, puis debout
+      const V = this.dv ||= Math.random() < .5 ? 1 : -1, face = S.out && this.dv > 0 ? -1 : 1, lie = F * F; P.p = [P.p[0] - 1.5 * lie * face, P.p[1], P.p[2] + lie * .12 * V]; P.Y += -lie * (b.hips.rest.y - .2); P.Z -= lie * .25 * face;
+      if (F > .02) { P.A = P.A.map((v, i) => v + ([-.3, 0, -1.15][i] - v) * lie); P.B = P.B.map((v, i) => v + ([-.5, 0, 1][i] - v) * lie); P.L = P.L.map((v, i) => v + ([-.15, 0, .16][i] - v) * lie); P.R = P.R.map((v, i) => v + ([-.55, 0, -.12][i] - v) * lie); P.S = [P.S[0] * (1 - lie)]; P.T = [P.T[0] * (1 - lie) + lie * .9]; }
+      if (heron) { P.L = [P.L[0] - .3, P.L[1] || 0, P.L[2] || 0]; P.R = [P.R[0] - .3, P.R[1] || 0, P.R[2] || 0]; P.S = [.5 + P.S[0] * .55]; P.T = [.5 + P.T[0] * .55]; }
+      P = { hips: P.p, chest: P.c, head: P.n, aL: P.B, fL: P.E, aR: P.A, fR: P.F, lL: P.L, sL: P.S, lR: P.R, sR: P.T, prop: [P.w], back: [.05 + (.3 + run * .3) * m + Math.sin(w * 2.2) * .03 - (this.vy || 0) * .1, -this.lean, 0], X: P.X, Y: P.Y, Z: P.Z };
     }
-    if (kn === 'leap') this.body.position.y = Math.sin(k * PI) * 2.6; else this.body.position.y *= 1 - Math.min(1, dt * 14);
-    if (S.out) { this.gone = Math.min(1, this.gone + dt * .55); this.body.position.y = -Math.max(0, this.gone - .55) * 3.2; if (this.gone >= 1) this.root.visible = false; }
+    // Amortissement propre à l'espèce : raide pour l'automate, lâche pour le mycélium. Il fond aussi les enchaînements.
+    const damp = { human: 24, ardean: 28, auto: 46, fungus: 14, nacre: 26 }[sp] - H * 5 + 40 * m, K = 1 - Math.exp(-dt * damp), hip = b.hips; if (hip.rotation.y > PI && (!a?.c.turn || k > .8)) hip.rotation.y -= 2 * PI; if (a?.c.turn && k > .8) P.hips[1] -= 2 * PI * (k < 1 && P.hips[1] > PI);
+    for (const n in P) { if (n.length < 2) continue; const r = b[n]?.rotation, v = P[n]; if (!r) continue; r.x += (v[0] - r.x) * K; r.y += ((v[1] || 0) - r.y) * K; r.z += ((v[2] || 0) - r.z) * K; }
+    const D3 = 1 - Math.exp(-dt * (damp + 6)); hip.position.x += (hip.rest.x + P.X - hip.position.x) * D3; hip.position.y += (hip.rest.y + P.Y - hip.position.y) * D3; hip.position.z += (hip.rest.z + P.Z - hip.position.z) * D3;
+    if (a?.leap) { const y = Math.sin(k * PI) * 2.6; this.vy = (y - this.body.position.y) / Math.max(.001, dt) * .1; this.body.position.y = y; } else { this.body.position.y *= 1 - Math.min(1, dt * 14); this.vy = 0; }
+    if (S.out) { this.gone = Math.min(1, this.gone + dt * .4); this.body.position.y = -Math.max(0, this.gone - .65) * 3.8; if (this.gone >= 1) this.root.visible = false; } else this.dv = 0;
     const D = cam ? cam.position.distanceTo(this.root.position) : 0, l = D < 26 ? 0 : D < 62 ? 1 : 2; if (l !== this.lod) { this.lod = l; this.lods.forEach((x, i) => { x.visible = i === l; }); }
     this.veil += ((S.veil ? 1 : 0) - this.veil) * Math.min(1, dt * 4); this.ghost();
     const u = this.ring.material.uniforms; u.t.value = t; u.s.value = S.sel ? 1 : 0; u.hp.value += ((S.hp ?? 1) - u.hp.value) * Math.min(1, dt * 6); u.dim.value = S.acted ? .32 : 1; this.ring.visible = !S.out;
   }
+  /** Position monde d'un os, pour attacher bouches à feu, traînées et projectiles. */
+  bone(n, up = 0) { const o = this.b[n] || this.b.fR || this.b.head, v = new T.Vector3(); o.getWorldPosition(v); v.y += up; return v; }
   ghost() { // le voile de mirage : matériau translucide partagé
     const on = this.veil > .05; if (on === this.isG) return; this.isG = on; if (on) { Actor.g ||= new T.MeshPhysicalMaterial({ color: '#bfefff', transparent: true, opacity: .3, roughness: .05, metalness: 0, emissive: '#2b7f9a', emissiveIntensity: .35, iridescence: 1, iridescenceIOR: 1.4 }); }
     this.lods.forEach(x => { x.material = on ? Actor.g : this.mat; x.castShadow = !on; });
   }
-  dispose() { this.root.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.lods[0].skeleton.dispose(); }
+  dispose() { this.root.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.lods[0].skeleton.dispose(); this.aura?.material.dispose(); }
 }
 /** Le Nexus : capsule d'arène à anneaux gyroscopiques. */
 export function makeNexus() {

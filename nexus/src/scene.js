@@ -120,7 +120,8 @@ export class Stage {
   }
   setAtmosphere(a, weather, hour) {
     this.a = a; this.weather = weather; this.hour = hour; this.S = SKY[weather]; clock.value = this.time;
-    wet.value = this.S.wet; snowy.value = weather === 'snow' ? 1 : 0; this.U.uAur.value = a.biome === 'ice' ? 1 : 0; this.U.uPlanet.value = a.biome === 'orbit' ? 2 : a.biome === 'cavern' ? 0 : 1; this.U.uCover.value = a.biome === 'cavern' ? 1 : this.S.cover; this.U.uDens.value = a.biome === 'orbit' ? 0 : a.biome === 'cavern' ? 2 : this.S.dens; // le vide n'a pas de nuages ; la voûte masque le ciel this.U.uWind.value = this.S.wind;
+    wet.value = this.S.wet; snowy.value = weather === 'snow' ? 1 : 0; this.U.uAur.value = a.biome === 'ice' ? 1 : 0; this.U.uPlanet.value = a.biome === 'orbit' ? 2 : a.biome === 'cavern' ? 0 : 1; this.U.uCover.value = a.biome === 'cavern' ? 1 : this.S.cover; this.U.uDens.value = a.biome === 'orbit' ? 0 : a.biome === 'cavern' ? 2 : this.S.dens; // le vide n'a pas de nuages ; la voûte masque le ciel
+    this.U.uWind.value = this.S.wind;
     this.daylight(); this.setParticles(); this.clouds(true); this.bakeEnv();
   }
   daylight() {
@@ -206,7 +207,7 @@ export class Stage {
     this.boltM.geometry = new T.BufferGeometry().setFromPoints(pts); this.boltM.visible = true; this.flash = 1; this.onThunder?.(d);
   }
   frame(dt) {
-    this.time += dt; clock.value = this.time; const r = this.r, c = this.cam; r.info.reset();
+    this.time += dt * (this.tempo ?? 1); clock.value = this.time; const r = this.r, c = this.cam; r.info.reset();
     this.hour += dt * .006; if ((this.dl = (this.dl || 0) + dt) > .5) { this.dl = 0; this.daylight(); }
     if (this.weather === 'storm' && this.opt.flash && Math.random() < dt * .1) this.bolt();
     this.flash = Math.max(0, this.flash - dt * 2.6); const f = this.flash * (Math.sin(this.time * 70) > -.3 ? 1 : .3); this.U.uFlash.value = f * 1.3; this.hemi.intensity = this.hb + f * 5; if (this.boltM) this.boltM.visible = f > .25;

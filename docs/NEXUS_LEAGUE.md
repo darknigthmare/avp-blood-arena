@@ -13,17 +13,33 @@ Les règles viennent de la [bible](BIBLE_JEU.md). Les Xenomorphes, Yautja, Colon
 - **Hauteur** : passerelles et rampes sur quatre arènes, escalade pour la Nacre et la Souche, chute, tir plongeant, Nexus toujours au sol.
 - **Formats** : standard, express (terrain de 18 cases, 2 × 4 rounds), tournoi (deux paires de prolongations, dépôts à trois contre trois, tirage enregistré).
 - **Carnage** : dalles annoncées un round avant, colosse, nuée de larves. Réglable séparément, jamais actif en ligue.
-- **Ligue** : 8 clubs, phases finales sans égalité possible, confrontation directe au classement, expérience, blessures, équipement, contrats, visiteurs, archives rejouables, budget de retenue à l'intersaison.
+- **Ligue** : 8 clubs, phases finales sans égalité possible, confrontation directe au classement, expérience, blessures, équipement, contrats, visiteurs, archives rejouables, budget de retenue à l'intersaison. Chaque joueur a une origine, une motivation et une aptitude ; un vétéran peut rejoindre l'encadrement. Emblème et couleur du club, aide aux clubs mal classés, mode de fer où l'abandon vaut forfait (3 à 0, sans recette).
+- **Palmarès** : cumul local par faction, bilan des saisons, mur des anciens, générique.
+- **Formations** : une mise en place enregistrée par faction, retournée selon le côté joué.
 - **Trois campagnes** de 12 missions, 6 contrats, 3 décisions et 3 fins chacune, avec une base 3D (transport, aire, récif) dont les quatre zones s'équipent à vue. Objectifs : relais, cage, archives, évacuation, cible désignée, colosse, survie.
 - **Chroniques** : 12 matchs, chacun débloque une Légende pour le match rapide.
 - **Duel à distance** : deux navigateurs reliés par WebRTC, codes échangés à la main, commandes validées et comparées des deux côtés.
 - Contre l'ordinateur (3 niveaux) ou à deux sur le même écran, conseil à la demande, journal, revoir le match.
+- **Hors ligne** : le jeu s'installe comme une application et se relance sans réseau après une première visite.
 - Souris, tactile, clavier, manette. Sauvegarde locale, reprise en plein match, export et import vérifiés. Une ancienne sauvegarde v1 garde le club et les options ; le match en cours et l'ancienne campagne sont abandonnés, car le règlement a changé.
 
 ## Rendu
 
 HDR, MSAA, occlusion ambiante, rayons solaires, bloom, ombres, nuages volumétriques calculés par bandes, soleil, lune, étoiles et aurore, heure du jour, pluie, orage avec éclairs, neige, sable, braises, brume, vide orbital, grotte, sol mouillé avec réflexion planaire, paysage chargé par blocs autour de la caméra, trois niveaux de détail pour le paysage et les personnages, deux pour la foule, résolution dynamique, quatre qualités.
 La météo ne modifie jamais les règles.
+
+## Animation, effets et son
+
+- Chaque action a son geste : clips à images clés pour bipèdes et crustacés, avec anticipation, contact et retour ; variantes selon l'arme, chutes, relevés, pas, blessures, regard vers l'action.
+- Chaque arme a son départ, son trajet et son impact : rayon, arc, rivet, filet, spores, onde. Traînées de mêlée, poussière, éclats, sang par espèce, traces au sol, ralenti et arrêt bref sur les temps forts.
+- Les douze arènes vivent : drones, grue, vapeur, braseros, oiseaux, feuilles, embruns, tourbillons, navette, selon le lieu.
+- Son entièrement synthétisé : réverbération par arène, machines, motifs de faction, foule, tension, pas selon le poids.
+- Commentaire en français, sous-titré. La voix utilise seulement une voix française installée sur l'appareil ; sans elle, il reste les sous-titres.
+- Le codex montre chaque action sur un mannequin (bouton ▶).
+
+Accessibilité : intensité des impacts (jusqu'à nulle), secousses, flashs, ralentis, contraste, taille du texte, confirmation des dernières charges, volumes séparés, forme d'anneau et d'étiquette propre à chaque équipe.
+
+`?dev` ouvre un panneau de test : coût du rendu, scénarios, empreinte, vérification du rejeu.
 
 ## Écarts avec la bible 0.1
 
@@ -57,6 +73,9 @@ Les 36 missions, 18 contrats et 12 Chroniques sont gagnés au moins une fois en 
 - Performances mesurées seulement en rendu logiciel. Aucun essai sur carte graphique ou téléphone réel.
 - Personnages, décors et sons sont procéduraux : pas de capture de mouvement, de doublage ni de textures peintes.
 
+- Interface et commentaire en français seulement.
+- Le mode de fer décourage la triche mais ne l'empêche pas : la sauvegarde reste modifiable dans le navigateur.
+
 ## Organisation
 
-`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `hub.js` bases · `units.js` personnages · `fx.js` · `audio.js` · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.
+`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `hub.js` bases · `units.js` personnages · `anim.js` gestes · `life.js` arènes vivantes · `fx.js` · `audio.js` · `voice.js` commentaire · `dev.js` panneau de test · `../sw.js` hors ligne · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.
