@@ -1,0 +1,13 @@
+{
+  "name": "AVP : Blood Arena, Nexus League",
+  "short_name": "Nexus League",
+  "description": "Fan game non officiel : Marines, Xénomorphes et Yautja, tactique au tour par tour, jouable hors ligne.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070b10",
+  "theme_color": "#070b10",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

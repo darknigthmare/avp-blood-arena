@@ -1,5 +1,7 @@
 # AVP Blood Arena — relance technique + Alien_base
 
+> **AVP : Blood Arena, Nexus League** (`nexus/`) est le jeu 3D complet construit sur la bible : Colonial Marines, Xénomorphes, Yautja et six autres équipes. Fan game non officiel et gratuit. Lancer un serveur statique à la racine (`npx serve .`) puis ouvrir `/nexus/`. État, écarts et limites : [docs/NEXUS_LEAGUE.md](docs/NEXUS_LEAGUE.md).
+
 Ce dépôt public vient d'être initialisé depuis un README vide. La version historique **0.30 Galerie du Circuit** est identifiée dans les anciennes pièces jointes ChatGPT, mais les octets HTML et la ZIP de sources n'ont pas pu être matérialisés pour import. **Le contenu de ce dépôt n'est donc pas cette version originale.**
 
 La relance technique livre :
