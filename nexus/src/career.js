@@ -1,6 +1,6 @@
 // Ligue persistante et campagne : fonctions pures sur un objet JSON.
-import { FACTIONS, FAC, UNITS, ARENAS, EQUIP, STARS } from './data.js';
-import { starter, cost } from './engine.js';
+import { FACTIONS, FAC, UNITS, ARENAS, EQUIP, STARS, TALENTS } from './data.js';
+import { starter, cost, squadError } from './engine.js';
 import { CAMPAIGNS } from './story.js';
 import { nameFor } from './names.js';
 const XP = [6, 14, 25, 40, 60];
@@ -14,9 +14,9 @@ const naming = (c, key) => { for (;;) { const n = nameFor(key, die(c, 6000)); if
 export const CLUB_FACS = FACTIONS.filter(f => f.id !== 'black_lab');
 const CLUBS = Object.fromEntries(FACTIONS.map(f => [f.id, f.name]));
 
-export function newCareer(fac, name, seed, hard, iron) {
+export function newCareer(fac, name, seed, hard, iron, squad) {
   const c = { v: SAVE_V, seed, rng: seed | 0, fac, name: name || CLUBS[fac], cash: 120, hard: !!(hard || iron), iron: !!iron, season: 1, uid: 100, infra: { med: 0, tac: 0, rec: 0, arm: 0, arc: 0 }, ev: [], tapes: [], news: [], titles: 0, hist: [], hall: [], staff: [], roster: [] };
-  for (const r of starter(fac)) c.roster.push({ key: r.key, name: naming(c, r.key), sk: [], eq: [], xp: 0, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 });
+  for (const r of squad && !squadError(squad) && UNITS[squad[0].key].fac === fac ? squad : starter(fac)) c.roster.push({ key: r.key, name: naming(c, r.key), sk: [], eq: [], xp: 0, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 });
   season(c); return c;
 }
 function season(c) {
@@ -37,7 +37,9 @@ export function table(c) {
   for (const t of T) { const g = T.filter(x => x.pts === t.pts && x.i !== t.i), met = L.filter(r => r.m.includes(t.i) && g.some(x => r.m.includes(x.i))); t.h2h = met.length < g.length || g.some(x => g.some(y => y !== x && !L.some(r => r.m.includes(x.i) && r.m.includes(y.i)))) ? 0 : met.reduce((n, r) => { const k = r.m.indexOf(t.i), d = r.g[k] - r.g[1 - k]; return n + (d > 0 ? 3 : d ? 0 : 1); }, 0); }
   return T.sort((a, b) => b.pts - a.pts || b.h2h - a.h2h || b.dif - a.dif || b.gf - a.gf || c.lots[a.i] - c.lots[b.i]);
 }
-export const teamValue = c => cost(c.roster);
+export const STAFF_COST = 20;
+/** Profils, équipements, compétences et encadrement, réserves comprises. */
+export const teamValue = c => cost(c.roster) + STAFF_COST * (c.staff || []).length;
 export const upkeep = c => Math.ceil(teamValue(c) * .03);
 
 /** Effectif apte ; complété par des secours de base non revendables si nécessaire. */
@@ -46,9 +48,21 @@ export function fieldRoster(c) {
   const base = FAC[c.fac].units[0].key; let n = 0; while (ok.length < 7) ok.push({ key: base, name: 'Secours ' + ++n, sk: [], uid: -n });
   return ok.slice(0, 12);
 }
+/** Aide à l'outsider : prêt pour un match, jamais au-delà de l'écart de valeur. */
+export const AIDS = { loan: 'Prêt d’un profil de base', kit: 'Trousses de soin', gear: 'Réserve de brassards' };
+export function aids(roster, gap, fac) {
+  const base = FAC[fac].units[0], slot = (r, s) => !(r.eq || []).some(e => EQUIP[e].slot === s) && !(r.uid < 0), n = (s, p) => Math.min(2, Math.floor(gap / p), roster.filter(r => slot(r, s)).length);
+  const give = (s, k, p) => l => { let q = n(s, p); return l.map(r => q && slot(r, s) ? (q--, { ...r, eq: [...(r.eq || []), k] }) : r); };
+  return Object.fromEntries([['loan', gap >= base.cost && roster.length < 12 && roster.filter(r => r.key === base.key).length < base.limit && [base.name, l => [...l, { key: base.key, name: 'Prêté au match', sk: [], uid: -20 }]]],
+    ['kit', n('util', 20) && [`${n('util', 20)} trousse${n('util', 20) > 1 ? 's' : ''}`, give('util', 'kit', 20)]], ['gear', n('def', 30) && [`${n('def', 30)} brassard${n('def', 30) > 1 ? 's' : ''}`, give('def', 'plate', 30)]]].filter(x => x[1]));
+}
+/** Écart de valeur entre l'adversaire et le club ; positif : le club est l'outsider. */
+export const gapOf = (c, m) => cost(rivalRoster(c, c.teams[m.find(i => i !== 0)].fac)) - teamValue(c);
+const rivalRoster = (c, f) => starter(f).map((r, i) => i < Math.min(6, (c.season - 1) * 2) ? { ...r, sk: [SKILLS[(i * 3 + c.season) % SKILLS.length]].filter(k => canLearn(r, k)) } : r); // les autres clubs progressent aussi
 export function matchCfg(c, m) {
-  const rival = f => starter(f).map((r, i) => i < Math.min(6, (c.season - 1) * 2) ? { ...r, sk: [SKILLS[(i * 3 + c.season) % SKILLS.length]].filter(k => UNITS[r.key].pas !== k) } : r); // les autres clubs progressent aussi
-  return { seed: seedOf(c, m), arena: arenaOf(c, m), tournament: c.stage !== 'league', toss: m.includes(0), teams: m.map(i => ({ fac: c.teams[i].fac, name: c.teams[i].name, ...(i === 0 && c.color && { color: c.color }), mom: i === 0 && !c.nomom ? c.infra.tac : 0, roster: i === 0 ? fieldRoster(c) : rival(c.teams[i].fac) })) };
+  const mine = m.includes(0), gap = mine ? gapOf(c, m) : 0, help = (l, f) => { const o = aids(l, Math.abs(gap), f); return o[gap > 0 ? c.aid : Object.keys(o)[0]]?.[1](l) || l; };
+  const rival = f => gap < 0 ? help(rivalRoster(c, f), f) : rivalRoster(c, f), own = () => gap > 0 ? help(fieldRoster(c), c.fac) : fieldRoster(c);
+  return { seed: seedOf(c, m), arena: arenaOf(c, m), tournament: c.stage !== 'league', toss: m.includes(0), teams: m.map(i => ({ fac: c.teams[i].fac, name: c.teams[i].name, ...(i === 0 && c.color && { color: c.color }), mom: i === 0 && !c.nomom ? c.infra.tac : 0, roster: i === 0 ? own() : rival(c.teams[i].fac) })) };
 }
 function record(c, m, g) {
   c.results.push({ season: c.season, day: c.day, stage: c.stage, m, g: g.slice(0, 2), w: g[2] ?? (g[0] === g[1] ? -1 : g[0] > g[1] ? 0 : 1) });
@@ -64,18 +78,18 @@ export function closeDay(c, s, m, others) {
   const rep = { lines: [], levels: [] };
   if (s) {
     const me = m.indexOf(0), g = [...s.teams.map(t => t.score), s.winner]; record(c, m, g);
-    const won = s.winner === me, draw = s.winner === -1, gain = s.forfeit ? 0 : 70 + (won ? 20 : draw ? 10 : 0), k = CONTRACTS[c.contract], paid = !s.forfeit && k?.f(s, me) ? 10 : 0, fee = upkeep(c); c.contract = null;
+    const won = s.winner === me, draw = s.winner === -1, gain = s.forfeit ? 0 : 70 + (won ? 20 : draw ? 10 : 0), k = CONTRACTS[c.contract], paid = !s.forfeit && k?.f(s, me) ? 10 : 0, fee = upkeep(c); c.contract = null; c.aid = null;
     c.cash = Math.max(0, c.cash + gain + paid - fee); rep.lines.push(`Recettes +${gain}, entretien −${fee}.${k ? paid ? ` Contrat rempli, +${paid}.` : ' Contrat manqué.' : ''}`);
     for (const r of c.roster) if (r.out) r.out--;
     for (const u of s.units.filter(u => u.team === me)) {
       const r = c.roster.find(q => q.uid === u.uid); if (!r) continue;
       const before = XP.filter(x => r.xp >= x).length;
-      if (u.on || u.out || u.goals) { r.games++; r.goals += u.goals; r.kos = (r.kos || 0) + u.kos; r.xp += Math.min(6, 2 + 2 * u.goals + Math.min(1, u.inters) + Math.min(1, u.recs)) + (hasStaff(c, 'coach') ? 1 : 0); }
+      if (u.on || u.out || u.goals) { r.games++; r.goals += u.goals; r.kos = (r.kos || 0) + u.kos; r.xp += Math.min(6, 2 + 2 * u.goals + Math.min(1, u.inters) + Math.min(1, u.recs) + Math.min(1, u.aids || 0) + (hasStaff(c, 'coach') ? 1 : 0)); }
       if (XP.filter(x => r.xp >= x).length > before && r.sk.length < 3) rep.levels.push(r.uid);
       if (u.out) {
         const n = die(c, 100) + 1; let [txt, k, scar] = injury(n);
         if (n >= 99 && c.hard) { c.roster.splice(c.roster.indexOf(r), 1); honour(c, r, 'mort au combat'); rep.lines.push(`${r.name} est mort au combat.`); continue; }
-        if (scar) r.scar = true; r.out = Math.max(r.scar && !scar && k ? k + 1 : k, 0); if (r.out && !r.scar && c.infra.med > 2) r.out--;
+        if (r.scar && k > 1 && c.roster.length > 7) (c.crisis ||= []).push(r.uid); if (scar) r.scar = true; r.out = Math.max(r.scar && !scar && k ? k + 1 : k, 0); if (r.out && !r.scar && c.infra.med > 2) r.out--;
         rep.lines.push(`${r.name} : ${txt.toLowerCase()} (${n})${r.out ? `, absent ${r.out} match${r.out > 1 ? 's' : ''}` : ''}.`);
       }
     }
@@ -100,6 +114,9 @@ const AID = 40;
 export const STAFF = { coach: ['Entraîneur', '+1 expérience par match joué.'], soin: ['Soigneur', 'Soins 6 crédits moins chers.'], oeil: ['Recruteur', 'Profils 5 % moins chers.'] };
 export const hasStaff = (c, k) => (c.staff || []).some(x => x.job === k);
 export const canRetire = (c, r) => r.xp >= XP[2] && c.roster.length > 7 && (c.staff || []).length < 2;
+/** Nouvelle blessure grave sur une séquelle : convalescence entière, ou retraite. */
+export const crisisOf = c => { const id = (c.crisis || []).find(u => c.roster.some(r => r.uid === u && r.out)); return id == null ? null : c.roster.find(r => r.uid === id); };
+export function settle(c, quit) { const r = crisisOf(c); if (!r) return; c.crisis = c.crisis.filter(x => x !== r.uid); if (!quit || c.roster.length <= 7) return; c.roster.splice(c.roster.indexOf(r), 1); c.pending = (c.pending || []).filter(x => x !== r.uid); honour(c, r, 'raccroche, blessé'); c.news = [`${r.name} raccroche. Son nom rejoint le mur des anciens.`]; }
 const honour = (c, r, fate) => { c.hall = [{ name: r.name, key: r.key, games: r.games || 0, goals: r.goals || 0, kos: r.kos || 0, season: c.season, fate }, ...(c.hall || [])].slice(0, 40); };
 export function retire(c, uid, job) { const r = c.roster.find(q => q.uid === uid); if (!r || !STAFF[job]) return 'Introuvable.'; if (!canRetire(c, r)) return 'Il faut 25 points d’expérience, huit joueurs et un poste libre.'; if (hasStaff(c, job)) return 'Poste déjà occupé.'; c.roster.splice(c.roster.indexOf(r), 1); c.pending = (c.pending || []).filter(x => x !== uid); (c.staff ||= []).push({ name: r.name, job }); honour(c, r, STAFF[job][0].toLowerCase()); return null; }
 export const EMBLEMS = ['◆', '▲', '●', '✚', '★', '⬢', '☾', '⚑'];
@@ -120,10 +137,18 @@ export const VISITS = [
   { who: 'Médecin sans licence', text: 'Elle remet sur pied tous vos absents, mais laisse une séquelle au plus atteint.', opts: [['Accepter', c => { const w = [...c.roster].sort((a, b) => b.out - a.out)[0]; if (w.out) { w.scar = true; for (const r of c.roster) r.out = 0; return `Tout le monde est apte. ${w.name} garde une séquelle.`; } return 'Personne n’était blessé. Elle boit un café et repart.'; }], ['Refuser', () => 'Elle hausse les épaules.']] },
   { who: 'Contrôleur du Circuit', text: 'Il veut inspecter l’équipement. Une enveloppe de 30 crédits raccourcirait la visite.', opts: [['Payer', c => { c.cash = Math.max(0, c.cash - 30); return 'Visite terminée en quatre minutes.'; }], ['Ouvrir les caisses', c => { const r = c.roster.find(r => r.eq?.length); if (!r) return 'Rien à signaler. Il paraît déçu.'; return `Il confisque ${EQUIP[r.eq.pop()].name.toLowerCase()} (${r.name}).`; }]] },
   { who: 'Joueur libre', text: 'Un ancien accepte de rejoindre l’effectif pour 40 crédits, avec une compétence déjà acquise.', opts: [['Engager', c => { if (c.cash < 40) return 'Vous n’avez pas la somme. Il attendra ailleurs.'; if (c.roster.length >= 12) return 'Effectif complet. Il garde votre numéro.'; c.cash -= 40; const key = FAC[c.fac].units[0].key, r = { key, name: naming(c, key), sk: [], eq: [], xp: 6, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 }; r.sk.push(skillChoice(c, r)[0]); c.roster.push(r); return `${r.name} signe.`; }], ['Décliner', () => 'Il part à pied.']] },
+  { who: 'Adversaire blessé', text: 'Un joueur d’un autre club attend devant votre infirmerie, abandonné par les siens. Le soigner coûte 30 crédits.', opts: [['Le soigner', c => { if (c.cash < 30) return 'Vous n’avez pas la somme. Il repart en boitant.'; c.cash -= 30; c.favour = c.season * 10 + c.day; return 'Il repart sans un mot. Quelqu’un se souviendra de vous.'; }], ['Fermer la porte', () => 'Il est encore là au matin. Puis plus.']] },
+  { who: 'Convoyeur sans plaque', text: 'Un spécimen interdit dort dans sa soute. Il vous le laisse contre 90 crédits de prime, le temps que le Circuit regarde ailleurs.', opts: [['Prendre la prime', c => { c.cash += 90; c.hot = c.season * 10 + c.day; return 'La caisse respire dans votre réserve. Le Circuit finira par compter ses scellés.'; }], ['Refuser', c => { c.contract ||= 'clean'; return 'Il hausse les épaules. Le Circuit apprend votre refus et vous propose un contrat.'; }]] },
   { who: 'Club rival', text: 'Ils proposent 60 crédits pour que vous jouiez le prochain match sans Élan de départ.', opts: [['Accepter', c => { c.cash += 60; c.nomom = true; return 'L’argent est déjà sur le compte.'; }], ['Refuser', c => { c.contract ||= 'goals'; return 'La presse salue votre réponse. Un sponsor vous propose un contrat.'; }]] },
 ];
-export const visitOf = c => c.stage === 'league' && c.day % 2 === 1 && !c.ev.includes(c.season * 10 + c.day) ? VISITS[(c.season + (c.day >> 1) + Math.abs(c.seed)) % VISITS.length] : null;
-export function visit(c, n) { const v = visitOf(c); if (!v) return; c.ev.push(c.season * 10 + c.day); c.news = [`${v.who} : ${v.opts[n][1](c)}`]; }
+/** Suites d'une décision passée : elles passent avant les visiteurs ordinaires. */
+const ECHO = {
+  favour: { who: 'L’adversaire que vous aviez soigné', text: 'Son club vous doit une faveur. Il propose de payer vos soins, ou de vous glisser une part de sa recette.', opts: [['Des soins', c => { for (const r of c.roster) r.out = 0; return 'Tous vos absents sont de retour. Dette réglée.'; }], ['Une part de recette', c => { c.cash += 60; return '60 crédits, et une poignée de main. Dette réglée.'; }]] },
+  hot: { who: 'Inspecteur des scellés', text: 'Il sait pour le spécimen gardé dans votre réserve.', opts: [['Rendre la caisse', c => { c.cash = Math.max(0, c.cash - 50); return 'Amende de 50 crédits. La caisse repart vivante.'; }], ['Nier', c => { c.nomom = true; return 'Il note tout. Votre prochain match commence sans avantage de la salle tactique.'; }]] },
+};
+const echoOf = c => Object.keys(ECHO).find(k => c[k] && c.season * 10 + c.day - c[k] >= 2);
+export const visitOf = c => c.stage === 'league' && c.day % 2 === 1 && !c.ev.includes(c.season * 10 + c.day) ? ECHO[echoOf(c)] || VISITS[(c.season + (c.day >> 1) + Math.abs(c.seed)) % VISITS.length] : null;
+export function visit(c, n) { const v = visitOf(c); if (!v) return; c.ev.push(c.season * 10 + c.day); const k = echoOf(c); if (k) delete c[k]; const t = v.opts[n][1](c); c.news = [`${v.who} : ${t}`]; c.memo = [{ season: c.season, day: c.day, who: v.who, did: v.opts[n][0], text: t }, ...(c.memo || [])].slice(0, 12); }
 export const ARMORY = [['boots', 'kit'], ['plate', 'probe'], ['net', 'cell']];
 export const stock = c => ARMORY.slice(0, 1 + Math.min(2, c.infra.arm)).flat().filter(k => !EQUIP[k].only || EQUIP[k].only === FAC[c.fac].species);
 export const gearPrice = (c, k) => EQUIP[k].cost - (c.infra.arm > 2 ? 5 : 0);
@@ -135,9 +160,9 @@ export function equip(c, uid, k) {
 /** Archives : garde les derniers matchs du club, un par niveau. */
 export function tape(c, cfg, cmds) { c.tapes = [{ cfg, cmds, day: c.day, season: c.season }, ...(c.tapes || [])].slice(0, c.infra.arc); }
 
-const SKILLS = ['agile', 'hands', 'receiver', 'interceptor', 'grip', 'steady', 'stalker', 'grit', 'braced'];
+const SKILLS = Object.keys(TALENTS), canLearn = (r, k) => UNITS[r.key].pas !== k && (!TALENTS[k][1] || TALENTS[k][1](UNITS[r.key]));
 export function skillChoice(c, r) {
-  const pool = SKILLS.filter(k => UNITS[r.key].pas !== k && !r.sk.includes(k)); const i = (r.uid * 7 + r.sk.length * 5) % pool.length;
+  const pool = SKILLS.filter(k => canLearn(r, k) && !r.sk.includes(k)); const i = (r.uid * 7 + r.sk.length * 5) % pool.length;
   return [pool[i], pool[(i + 3) % pool.length]];
 }
 export function learn(c, uid, k) { const r = c.roster.find(q => q.uid === uid); if (r && r.sk.length < 3 && skillChoice(c, r).includes(k)) r.sk.push(k); c.pending = (c.pending || []).filter(x => x !== uid); }
@@ -148,10 +173,21 @@ export function hire(c, key) {
   if (c.roster.filter(r => r.key === key).length >= d.limit) return 'Limite du profil atteinte.'; if (c.cash < p) return 'Fonds insuffisants.';
   c.cash -= p; c.roster.push({ key, name: naming(c, key), sk: [], eq: [], xp: 0, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 }); return null;
 }
+/** Candidats nommés du jour : un de plus par niveau de Recrutement, chacun avec un talent. */
+export function candidates(c) {
+  if (c.stage === 'done') return []; const U = FAC[c.fac].units.filter(u => !u.pve), out = [];
+  for (let i = 0; i <= c.infra.rec; i++) { const h = Math.imul(c.seed + c.season * 977 + c.day * 131 + i * 53, 2654435761) >>> 3, id = c.season * 1000 + c.day * 10 + i, u = U[(h >>> 4) % U.length], r = { key: u.key, sk: [], uid: h % 997 }; r.sk = [skillChoice(c, r)[0]]; if (!(c.took || []).includes(id)) out.push({ id, ...r, name: nameFor(u.key, h % 6000), cost: priceOf(c, u.key) + Math.ceil(TALENTS[r.sk[0]][0] / 2) }); }
+  return out;
+}
+export function sign(c, id) {
+  const x = candidates(c).find(q => q.id === id), d = x && UNITS[x.key]; if (!x) return 'Ce candidat est parti.'; if (c.roster.length >= 12) return 'Effectif complet (12).';
+  if (c.roster.filter(r => r.key === x.key).length >= d.limit) return 'Limite du profil atteinte.'; if (c.cash < x.cost) return 'Fonds insuffisants.';
+  c.cash -= x.cost; c.took = [id, ...(c.took || [])].slice(0, 30); c.roster.push({ key: x.key, name: c.roster.some(r => r.name === x.name) ? naming(c, x.key) : x.name, sk: x.sk, eq: [], xp: 6, out: 0, scar: false, uid: c.uid++, games: 0, goals: 0 }); return null;
+}
 export function release(c, uid) { if (c.roster.length <= 7) return 'Sept unités minimum.'; const i = c.roster.findIndex(r => r.uid === uid); if (i < 0) return 'Introuvable.'; c.cash += Math.floor(UNITS[c.roster[i].key].cost * .4); c.roster.splice(i, 1); return null; }
 export const careCost = c => 30 - 6 * c.infra.med - (hasStaff(c, 'soin') ? 6 : 0);
 export function treat(c, uid) { const r = c.roster.find(q => q.uid === uid); if (!r || (!r.out && !r.scar)) return 'Rien à soigner.'; if (c.cash < careCost(c)) return 'Fonds insuffisants.'; c.cash -= careCost(c); if (r.out) r.out--; else r.scar = false; return null; }
-export const INFRA = { med: ['Infirmerie', 'Soins 6 crédits moins chers par niveau ; au niveau 3, un match d’absence en moins.'], tac: ['Salle tactique', 'Commence chaque match avec 1 Élan par niveau.'], rec: ['Recrutement', 'Profils 5 % moins chers par niveau.'], arm: ['Armurerie', 'Deux équipements de plus par niveau, puis un rabais.'], arc: ['Archives', 'Garde un match à revoir par niveau.'] };
+export const INFRA = { med: ['Infirmerie', 'Soins 6 crédits moins chers par niveau ; au niveau 3, un match d’absence en moins.'], tac: ['Salle tactique', 'Commence chaque match avec 1 Élan par niveau.'], rec: ['Recrutement', 'Un candidat de plus chaque jour et profils 5 % moins chers par niveau.'], arm: ['Armurerie', 'Deux équipements de plus par niveau, puis un rabais.'], arc: ['Archives', 'Garde un match à revoir par niveau.'] };
 export const infraCost = (c, k) => 80 * (c.infra[k] + 1);
 export function build(c, k) { if (c.infra[k] >= 3) return 'Niveau maximal.'; const p = infraCost(c, k); if (c.cash < p) return 'Fonds insuffisants.'; c.cash -= p; c.infra[k]++; return null; }
 
@@ -170,6 +206,14 @@ function renew(o) {
   }
   return { ...o, v: SAVE_V, camps, ...(o.forms && { forms: Object.fromEntries(Object.entries(o.forms).map(([f, l]) => [fac(f), l])) }), ...(Array.isArray(o.stars) && { stars: o.stars.map(x => STARS[OLD_STARS.indexOf(x)]?.key || x) }) };
 }
+function checkClub(c) {
+  if (c) {
+    if (!FAC[c.fac] || !Array.isArray(c.roster) || c.roster.length < 1 || c.roster.length > 12 || !Array.isArray(c.teams) || c.teams.length !== 8 || !c.infra || !Array.isArray(c.cal)) throw Error('Carrière invalide.');
+    if (c.roster.some(r => UNITS[r.key]?.fac !== c.fac || !Array.isArray(r.sk) || typeof r.name !== 'string') || !Number.isFinite(c.cash) || c.teams.some(t => !FAC[t.fac] || typeof t.name !== 'string')) throw Error('Effectif invalide.');
+  }
+  if (c && (c.roster.some(r => r.eq && (!Array.isArray(r.eq) || r.eq.some(e => !EQUIP[e]))) || !Array.isArray(c.lots) || !Array.isArray(c.results) || !Array.isArray(c.ev))) throw Error('Carrière invalide.');
+  if (c && (['hist', 'hall', 'staff', 'memo', 'took', 'crisis', 'pending', 'tapes', 'news'].some(k => c[k] && !Array.isArray(c[k])) || c.staff?.some(x => !STAFF[x?.job] || typeof x.name !== 'string') || c.hall?.some(x => !UNITS[x?.key]) || c.color && !COLORS.includes(c.color) || c.badge && !EMBLEMS.includes(c.badge))) throw Error('Carrière invalide.');
+}
 /** Import : validation stricte, l'ancienne sauvegarde n'est jamais touchée avant succès. */
 export function parseSave(txt) {
   if (txt.length > 2e6) throw Error('Fichier trop volumineux.');
@@ -179,13 +223,9 @@ export function parseSave(txt) {
   }
   if (o?.v === 2) o = renew(o);
   if (o?.v !== SAVE_V) throw Error('Version de sauvegarde inconnue.');
-  const c = o.career;
-  if (c) {
-    if (!FAC[c.fac] || !Array.isArray(c.roster) || c.roster.length < 1 || c.roster.length > 12 || !Array.isArray(c.teams) || c.teams.length !== 8 || !c.infra || !Array.isArray(c.cal)) throw Error('Carrière invalide.');
-    if (c.roster.some(r => UNITS[r.key]?.fac !== c.fac || !Array.isArray(r.sk) || typeof r.name !== 'string') || !Number.isFinite(c.cash) || c.teams.some(t => !FAC[t.fac] || typeof t.name !== 'string')) throw Error('Effectif invalide.');
-  }
-  if (c && (c.roster.some(r => r.eq && (!Array.isArray(r.eq) || r.eq.some(e => !EQUIP[e]))) || !Array.isArray(c.lots) || !Array.isArray(c.results) || !Array.isArray(c.ev))) throw Error('Carrière invalide.');
-  if (c && (['hist', 'hall', 'staff'].some(k => c[k] && !Array.isArray(c[k])) || c.staff?.some(x => !STAFF[x?.job] || typeof x.name !== 'string') || c.hall?.some(x => !UNITS[x?.key]) || c.color && !COLORS.includes(c.color) || c.badge && !EMBLEMS.includes(c.badge))) throw Error('Carrière invalide.');
+  for (const c of [o.career, o.shelf]) checkClub(c);
+  for (const x of [o.match, o.last, ...(o.career?.tapes || []), ...(o.shelf?.tapes || [])]) if (x?.cfg && !x.cfg.v) x.cfg.v = 'nexus-3'; // enregistré avant le règlement versionné
+  if (o.squads && Object.entries(o.squads).some(([f, l]) => !FAC[f] || !Array.isArray(l) || l.some(k => UNITS[k]?.fac !== f || UNITS[k].star))) delete o.squads;
   if (o.forms && Object.entries(o.forms).some(([f, l]) => !FAC[f] || !Array.isArray(l) || l.some(p => !Array.isArray(p) || !p.every(Number.isInteger)))) throw Error('Formations invalides.');
   for (const [id, k] of Object.entries(o.camps || {})) if (!CAMPAIGNS[id] || k.id !== id || !FAC[k.fac] || !Number.isInteger(k.step) || !k.up || !k.flags || ![k.hurt, k.side, k.ev, k.log].every(Array.isArray) || !Number.isFinite(k.cash)) throw Error('Campagne invalide.');
   if (o.wear && (typeof o.wear !== 'object' || Array.isArray(o.wear))) delete o.wear;

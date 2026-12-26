@@ -3,6 +3,7 @@ import * as T from 'three';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { bake, maps, SAMPLE } from './maps.js';
+import { TEX, TEXGLSL } from './library.js';
 
 export const QUALITY = {
   low: { name: 'Basse', scale: .7, shadow: 1024, msaa: 0, cloud: 14, cloudW: 512, mirror: 0, crowd: 700, drops: 2500, ao: 0, radius: 4, grass: .35, fog: 0, tex: 256, soft: 0 },
@@ -22,7 +23,7 @@ float v3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0,1);ret
 vec2 cel(vec3 p){vec3 i=floor(p-.5);float a=9.,b=9.;for(int k=0;k<8;k++){vec3 q=i+vec3(k&1,k>>1&1,k>>2);float d=distance(p,q+.2+.6*vec3(h31(q),h31(q+17.),h31(q+41.)));if(d<a){b=a;a=d;}else b=min(b,d);}return vec2(a,b);}
 void kinds(int K,vec3 p,vec3 n,float cv,float px,inout vec3 c,inout float hD,inout float rD,inout float mD,inout float al){
   float f1=1.-smoothstep(.0012,.004,px),f2=1.-smoothstep(.004,.014,px),lo=v3(p*9.),md=v3(p*31.);
-  if(K==1){c*=mix(vec3(.9,.84,.8),vec3(1.08,.98,.95),lo);c=mix(c,c*vec3(1.12,.86,.8),smoothstep(.55,.8,md)*.45);float g=v3(p*420.);hD=(g-.5)*.0005*f1;rD=(g-.5)*.15*f1+(lo-.5)*.12;}
+  if(K==1){float ow=vLay>.5?.25:1.;c*=mix(vec3(1.),mix(vec3(.9,.84,.8),vec3(1.08,.98,.95),lo),ow);c=mix(c,c*vec3(1.12,.86,.8),smoothstep(.55,.8,md)*.45*ow);float g=v3(p*420.);hD=(g-.5)*.0005*f1;rD=(g-.5)*.15*f1+(lo-.5)*.12;}
   else if(K==2){vec2 v=cel(p*vec3(26.,19.,26.)),s=cel(p*vec3(150.,190.,150.));float sp=smoothstep(.42,.24,v.x+(md-.5)*.28)*smoothstep(.3,.62,lo+n.z*-.18+.12);c*=mix(vec3(1.12,1.06,.95),vec3(.3,.27,.24),sp*.82);float e=smoothstep(.02,.22,s.y-s.x);c*=mix(1.,.86+.17*e,f2);hD=e*.0006*f2;rD=-.12*e*f2+(lo-.5)*.16;}
   else if(K==3||K==10){float s=v3(p*vec3(130.,24.,60.)),t=v3(p*vec3(38.,90.,38.));float g=abs(s-.5)*2.;c*=.62+.55*g+.25*(t-.5);c=mix(c,c*vec3(.9,1.08,1.12),lo);hD=(g*.002+t*.0014)*f2*(K==10?1.7:1.);rD=(.5-g)*.24+(md-.5)*.12;}
   else if(K==4||K==7){if(K==7){float a=v3(p*vec3(11.,14.,11.)+3.),b=v3(p*vec3(17.,21.,17.)+9.),d=v3(p*vec3(24.,30.,24.)+21.);vec3 o=c;float wv=(md-.5)*.34+(v3(p*70.)-.5)*.16;a+=wv;b-=wv;d+=wv;c=o*1.08;c=mix(c,o*vec3(1.5,1.32,1.02),smoothstep(.5,.53,a));c=mix(c,o*vec3(.62,.68,.6),smoothstep(.55,.58,b));c=mix(c,o*vec3(.26,.27,.27),smoothstep(.65,.68,d));}
@@ -53,21 +54,21 @@ vec4 sssOf(int K){return K==1?vec4(1.,.3,.16,1.):K==2?vec4(1.,.5,.22,.7):K==3||K
 export const wet = { value: 0 }, clock = { value: 0 }, snowy = { value: 0 };
 export function surface(mat, { scale = 1, bump = .4, grime = .35, snow = 1, attr = false, kinds = false, land = false } = {}) {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uWet: wet, uSnow: snowy, uTime: clock, uCaus: caus, uRim: rim, uMaps: maps, uLay: land ? landL : wallL });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${attr ? 'attribute vec4 surf;varying vec4 vSurf;' : ''}${kinds ? 'attribute float kind;flat varying int vKind;' : ''}varying vec3 vOP,vWN,vWP,vON;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;vON=normal;${attr ? 'vSurf=surf;' : ''}${kinds ? 'vKind=int(kind+.5);' : ''}`)
+    Object.assign(s.uniforms, { uWet: wet, uSnow: snowy, uTime: clock, uCaus: caus, uRim: rim, uMaps: maps, uLay: land ? landL : wallL }, kinds && { uTexA: TEX.uA, uTexN: TEX.uN });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${attr ? 'attribute vec4 surf;varying vec4 vSurf;' : ''}${kinds ? 'attribute float kind;attribute vec4 tuv;flat varying int vKind;varying vec3 vTuv;flat varying float vLay;' : ''}varying vec3 vOP,vWN,vWP,vON;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;vON=normal;${attr ? 'vSurf=surf;' : ''}${kinds ? 'vKind=int(kind+.5);vTuv=tuv.xyw;vLay=tuv.z;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvec4 wpS=vec4(transformed,1.);vec3 nS=objectNormal;
       #ifdef USE_INSTANCING\nwpS=instanceMatrix*wpS;nS=mat3(instanceMatrix)*nS;\n#endif\nvWP=(modelMatrix*wpS).xyz;vWN=normalize(mat3(modelMatrix)*nS);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet,uSnow,uTime,uLay;uniform vec3 uRim;varying vec3 vOP,vWN,vWP,vON;${attr ? 'varying vec4 vSurf;' : ''}${kinds ? 'flat varying int vKind;' : ''}${NOISE}${CAUS}${kinds ? KINDS : `uniform mat3 normalMatrix;${SAMPLE}`}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWet,uSnow,uTime,uLay;uniform vec3 uRim;varying vec3 vOP,vWN,vWP,vON;${attr ? 'varying vec4 vSurf;' : ''}${kinds ? 'flat varying int vKind;' : ''}${NOISE}${CAUS}${kinds ? TEXGLSL + KINDS : `uniform mat3 normalMatrix;${SAMPLE}`}
       float tri(vec3 p,vec3 n){return fbm(p.xz+p.y*vec2(.73,.61));}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${kinds ? SSS : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat aoM=1.,mH=.5,rBase=${attr ? 'vSurf.x' : 'roughness'};vec4 mT=vec4(0.);float gr=tri(vOP*${(2.2 * scale).toFixed(2)},normalize(${kinds ? 'vON' : 'vWN'})+.001),hD=0.,rD=0.,mD=0.;
-      ${kinds ? 'float px=length(fwidth(vOP)),aD=1.;kinds(vKind,vOP,normalize(vON),length(fwidth(normalize(vON)))/max(px,1e-5),px,diffuseColor.rgb,hD,rD,mD,aD);if(aD<.5)discard;sssK=sssOf(vKind);' : `{float lay=${attr ? 'floor(vSurf.x*.5+.001)' : '0.'};rBase-=lay*2.;float L=lay>.5?lay-1.:${attr ? 'vSurf.y>.25?(rBase<.42?3.:2.):uLay' : land ? 'uLay' : 'metalness>.25?2.:uLay'};mT=mapT(${land ? 'vWP*.125' : 'vOP*.42'},normalize(vON)+1e-4,L,mH);${attr ? 'mT=mix(mT,vec4(0.,0.,0.,1.),step(.01,vSurf.z)*.85);mH=mix(mH,.6,step(.01,vSurf.z));' : ''}aoM=mT.w;diffuseColor.rgb*=(.62+.7*mH)*mix(.45,1.,aoM);rD+=(.55-mH)*.35;}`}
+      ${kinds ? 'float px=length(fwidth(vOP)),aD=1.;kinds(vKind,vOP,normalize(vON),length(fwidth(normalize(vON)))/max(px,1e-5),px,diffuseColor.rgb,hD,rD,mD,aD);if(aD<.5)discard;sssK=sssOf(vKind);vec2 tN=vec2(0.);{vec3 q=vec3(vTuv.xy,max(vLay-1.,0.));vec4 A=texture(uTexA,q),N=texture(uTexN,q);if(vLay>.5){if(A.a<.4)discard;diffuseColor.rgb*=pow(A.rgb,vec3(2.2))*2.;tN=(N.xy*2.-1.)*vec2(1.,1.);aoM*=N.b;}aoM*=vTuv.z;diffuseColor.rgb*=.5+.5*vTuv.z;}' : `{float lay=${attr ? 'floor(vSurf.x*.5+.001)' : '0.'};rBase-=lay*2.;float L=lay>.5?lay-1.:${attr ? 'vSurf.y>.25?(rBase<.42?3.:2.):uLay' : land ? 'uLay' : 'metalness>.25?2.:uLay'};mT=mapT(${land ? 'vWP*.125' : 'vOP*.42'},normalize(vON)+1e-4,L,mH);${attr ? 'mT=mix(mT,vec4(0.,0.,0.,1.),step(.01,vSurf.z)*.85);mH=mix(mH,.6,step(.01,vSurf.z));' : ''}aoM=mT.w;diffuseColor.rgb*=(.62+.7*mH)*mix(.45,1.,aoM);rD+=(.55-mH)*.35;}`}
       diffuseColor.rgb*=1.-${grime.toFixed(2)}*smoothstep(.42,.75,gr);diffuseColor.rgb*=mix(1.,.72,uWet);
       float sn=uSnow*${snow.toFixed(2)}*smoothstep(.45,.8,vWN.y+gr*.35-.1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.56,.63),sn);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=rBase;roughnessFactor=clamp(roughnessFactor+(gr-.5)*${kinds ? '.2' : '.45'}+rD,.05,1.);roughnessFactor=mix(roughnessFactor,roughnessFactor*${kinds ? '.66' : '.38'},uWet*(1.-sn));`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=${attr ? 'vSurf.y' : 'metalness'};metalnessFactor=max(metalnessFactor,mD)*(1.-sn);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float hh=gr*${(bump * (kinds ? .03 : .16)).toFixed(3)}+hD,hx=dFdx(hh),hy=dFdy(hh);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${kinds ? 'if(vLay>.5){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec2 s=dFdx(vTuv.xy),t=dFdy(vTuv.xy);vec3 p1=cross(b,normal),p0=cross(normal,a),Tn=p1*s.x+p0*t.x,Bn=p1*s.y+p0*t.y;float k=max(dot(Tn,Tn),dot(Bn,Bn));k=k>0.?inversesqrt(k):0.;normal=normalize((Tn*tN.x+Bn*tN.y)*k*faceDirection+normal);}' : ''}{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);float hh=gr*${(bump * (kinds ? .03 : .16)).toFixed(3)}+hD,hx=dFdx(hh),hy=dFdy(hh);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);
       vec3 g=sign(dt)*(hx*r1+hy*r2);normal=normalize(max(abs(dt),1e-5)*normal-g);${kinds ? '' : `normal=normalize(normal+normalMatrix*mT.xyz*${land ? '1.6*exp(-length(vViewPosition)*.012)' : '1.15'});`}}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{vec3 dn=fwidth(normal);material.roughness=min(1.,sqrt(material.roughness*material.roughness+min(.35,dot(dn,dn)*.7)));}')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directSpecular/=1.+reflectedLight.directSpecular*${kinds ? '.35' : '1.4'};reflectedLight.indirectDiffuse*=aoM;reflectedLight.indirectSpecular*=aoM;`)
@@ -248,7 +249,7 @@ export class Stage {
     this.q = { ...QUALITY[id], id }; const q = this.q; this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
     this.cloudMat.uniforms.uSteps.value = q.cloud; this.ct?.forEach(t => t.dispose()); this.ci = this.cn = 0;
     this.ct = [0, 1, 2].map(() => new T.WebGLRenderTarget(q.cloudW, q.cloudW * .375 | 0, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping }));
-    const VM = this.vol.material; VM.defines.AO = q.ao; VM.defines.FOG = q.fog; VM.needsUpdate = true; this.optics.material.defines.HALF = q.ao || q.fog ? 1 : 0; this.optics.material.needsUpdate = true; this.sun.shadow.radius = q.soft ? 2 : 1; bake(this.r, q.tex); this.dyn = 1; this.size(); if (this.a) { this.setParticles(); this.clouds(true); }
+    const VM = this.vol.material; VM.defines.AO = q.ao; VM.defines.FOG = q.fog; VM.needsUpdate = true; this.optics.material.defines.HALF = q.ao || q.fog ? 1 : 0; this.optics.material.needsUpdate = true; this.sun.shadow.radius = q.soft ? 2 : 1; bake(this.r, q.tex); TEX.init(this.r, q.tex >= 512 ? 1024 : 512); this.dyn = 1; this.size(); if (this.a) { this.setParticles(); this.clouds(true); }
   }
   size() {
     const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, 2) * this.q.scale * this.dyn, W = Math.max(2, w * k | 0), H = Math.max(2, h * k | 0);

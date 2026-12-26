@@ -48,7 +48,7 @@ const hull = (P, m) => [[0, 1, 2].map(i => Math.min(...P.map(o => o.c[i] - o.b[i
 
 /**
  * Transforme les volumes d'un personnage en tableaux de géométrie skinnée.
- * groups : nom → { P: volumes, h: maille, dyes: teintes qui colorent la peau sans relief, fondues sur `k` } ; plates : armures moulées { o: région, off: épaisseur, cuts } ; hard : volumes rigides, pour l'occlusion ; kit : pièces déjà maillées.
+ * groups : nom → { ghost: corps déjà fourni par l'atelier, sert seulement d'appui ; P: volumes, h: maille, dyes: teintes qui colorent la peau sans relief, fondues sur `k` } ; plates : armures moulées { o: région, off: épaisseur, cuts } ; hard : volumes rigides, pour l'occlusion ; kit : pièces déjà maillées.
  */
 export function sculpt({ groups, plates, nets: mesh, hard, kit, parents }) {
   const soft = [], out = []; for (const g of groups.values()) soft.push(...g.P); const solid = soft.filter(o => !o.neg), under = soft.filter(o => !o.head && !o.deco), near4 = (a, b) => a === b || parents[a] === b || parents[b] === a || parents[a] === parents[b] && parents[a] >= 0;
@@ -60,8 +60,8 @@ export function sculpt({ groups, plates, nets: mesh, hard, kit, parents }) {
     let best = FAR, bb = own[0]?.bone ?? 0; W.fill(0); for (const o of own) if (near(o, x, y, z, .1)) { const d = dist(o, x, y, z); if (d < best) { best = d; bb = o.bone; } } const D = [bb, best]; for (const o of solid) if (o.bone !== bb && near4(o.bone, bb) && near(o, x, y, z, .1)) D.push(o.bone, dist(o, x, y, z));
     for (let q = 0; q < D.length; q += 2) W[D[q]] = Math.max(W[D[q]], Math.exp(-Math.max(0, D[q + 1] - best) / .022)); let s = 0; const T_ = []; for (let b = 0; b < W.length; b++) if (W[b] > .04) T_.push(b); T_.sort((a, b) => W[b] - W[a]); T_.length = Math.min(4, T_.length); if (!T_.length) { T_.push(bb); W[bb] = 1; } for (const b of T_) s += W[b]; T_.forEach((b, q) => { si[i * 4 + q] = b; sw[i * 4 + q] = W[b] / s; });
   };
-  for (const { P, h, dyes = [] } of groups.values()) {
-    const S = P.filter(o => !o.neg); if (!S.length) continue; const [lo, hi] = hull(S, h * 3), kn = S.some(o => RELIEF[o.kind]);
+  for (const { P, h, dyes = [], ghost } of groups.values()) {
+    if (ghost) continue; const S = P.filter(o => !o.neg); if (!S.length) continue; const [lo, hi] = hull(S, h * 3), kn = S.some(o => RELIEF[o.kind]);
     emit(nets(lo, hi, h, (V, n) => { for (const o of P) raster(V, n, lo, h, o, o.k + h * 2.5, (v, x, y, z) => { let d = dist(o, x, y, z); if (o.neg) return v === FAR ? v : smax(v, -d, o.k); if (kn && RELIEF[o.kind] && Math.abs(d) < h * 3) d += RELIEF[o.kind](x, y, z); return v === FAR ? d : smin(v, d, o.k); }); }), (i, x, y, z, col, srf, kd, si, sw) => {
       let best = FAR, B = S[0], s = 0; const c = [0, 0, 0], u = [0, 0, 0, 0], L = []; for (const o of S) if (near(o, x, y, z, .05)) { const d = dist(o, x, y, z); L.push(o, d); if (d < best) { best = d; B = o; } }
       for (let q = 0; q < L.length; q += 2) { const w = Math.exp(-(L[q + 1] - best) / .005); if (w < .01) continue; s += w; for (let j = 0; j < 3; j++) c[j] += L[q].col[j] * w; for (let j = 0; j < 4; j++) u[j] += L[q].surf[j] * w; } s ||= 1; if (!L.length) { c.splice(0, 3, ...B.col); u.splice(0, 4, ...B.surf); }

@@ -5,6 +5,7 @@ import { Kit, kitMat, pos } from './arena.js';
 import { UNITS, ACTIONS } from './data.js';
 import { clipFor, named, blend } from './anim.js';
 import { lookOf, lookKey, ARMS } from './looks.js';
+import { TEX } from './library.js';
 import { build, carved, hugger, STANCE, stanceOf, QUAD, TAIL } from './models.js';
 
 const PI = Math.PI, cache = new Map(); let mat;
@@ -12,7 +13,7 @@ const geos = (d, look) => { const l = lookOf(d, look), k = `${d.fac}_${d.look}~$
 /** Une apparence choisie au Vestiaire quitte la mémoire avec son dernier porteur ; les modèles d'origine restent. */
 const drop = g => { if (!--g.use && g.extra) { cache.delete(g.k); g.kill(); } };
 /** `list` : couples [profil, apparence]. */
-export const preload = list => { const L = [...new Set(list.map(([k, look]) => geos(UNITS[k], look)))]; hugger(); return carved().then(() => { if (Actor.detail > 1) L.forEach((g, i) => setTimeout(g.fine, i * 60)); }); };
+export const preload = list => { const L = [...new Set(list.map(([k, look]) => geos(UNITS[k], look)))]; hugger(); return carved().then(() => TEX.ready()).then(() => { if (Actor.detail > 1) L.forEach((g, i) => setTimeout(g.fine, i * 60)); }); };
 
 const RISE = { k: [[.5, { c: [.75, .2, 0], n: [-.3, 0, 0], A: [-1.1, 0, -.2], F: [-.1], B: [-.6, 0, .3], E: [-.8], L: [-1.3], S: [1.4], R: [.1], T: [1.4], Y: -.3 }]] };
 export class Actor {
@@ -68,6 +69,7 @@ export class Actor {
     if (a?.leap) { const y = Math.sin(k * PI) * 2.6; this.vy = (y - this.body.position.y) / Math.max(.001, dt) * .1; this.body.position.y = y; } else { this.body.position.y *= 1 - Math.min(1, dt * 14); this.vy = 0; }
     if (S.out) { this.gone = Math.min(1, this.gone + dt * .4); this.body.position.y = -Math.max(0, this.gone - .65) * 3.8; if (this.gone >= 1) this.root.visible = false; } else this.dv = 0;
     const D = cam ? cam.position.distanceTo(this.root.position) : 0, want = D < 26 && Actor.detail ? 0 : D < (Actor.detail ? 62 : 38) ? 1 : 2, ok = i => this.lods[i].geometry.index; if (!want) this.fine(); const l = ok(want) ? want : [1, 2, 0].find(ok) ?? -1; if (l !== this.lod) { this.lod = l; this.lods.forEach((x, i) => { x.visible = i === l; }); }
+    if (b.kL) for (const s of ['L', 'R']) { const k_ = b['k' + s].rotation, r = -(hip.rotation.x + b['l' + s].rotation.x + b['s' + s].rotation.x) * (1 - F); k_.x += (Math.max(-.75, Math.min(.9, r)) * (S.out ? 0 : .8) - k_.x) * K; } // la semelle suit le sol
     this.veil += ((S.veil ? 1 : 0) - this.veil) * Math.min(1, dt * 4); this.ghost();
     const u = this.ring.material.uniforms; u.t.value = t; u.s.value = S.sel ? 1 : 0; u.hp.value += ((S.hp ?? 1) - u.hp.value) * Math.min(1, dt * 6); u.dim.value = S.acted ? .32 : 1; this.ring.visible = !S.out;
   }

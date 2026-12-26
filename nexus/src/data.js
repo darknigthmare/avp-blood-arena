@@ -60,6 +60,7 @@ export const ACTIONS = {
   sentry: A('Sentinelle', 2, 'deploy', { range: 1, ch: 1, obj: 'sentry', hp: 4, max: 1, d: 'Tourelle commandée, 4 PV, 3 salves.' }),
   spawn: A('Libérer un Facehugger', 2, 'spawn', { self: 1, ch: 1, d: 'Un Facehugger apparaît à côté. Scénario seulement.' }),
   hug: A('Commander le Facehugger', 1, 'hug', { range: 99, d: 'Quatre cases, ou une étreinte à 60 % qui entrave.' }),
+  dronescan: A('Balayage du drone', 1, 'dronescan', { self: 1, ch: 2, d: 'Le drone révèle les ennemis à 4 cases de lui.' }),
   sentryfire: A('Tir de sentinelle', 1, 'sentryfire', { off: 1, range: 5, shot: 1, dmg: 2, d: 'Tire depuis la tourelle.' }),
 };
 export const EQUIP = {
@@ -68,10 +69,33 @@ export const EQUIP = {
   kit: { name: 'Trousse', slot: 'util', cost: 20, act: 'patch', ch: 1, d: 'Un bandage, ou un soin de plus pour un soignant.' },
   net: { name: 'Charge de filet', slot: 'util', cost: 30, act: 'net', ch: 1, d: 'Un filet à usage unique.' },
   probe: { name: 'Balise', slot: 'util', cost: 15, act: 'scan', ch: 1, d: 'Un balayage contre le camouflage.' },
+  drone: { name: 'Commande de drone', slot: 'util', cost: 0, act: 'dronescan', ch: 2, scn: true, d: 'Pilote le drone de la mission.' },
   cell: { name: 'Module énergétique', slot: 'util', cost: 25, only: 'yautja', d: 'Énergie maximale +1.' },
 };
 export const COMMON = ['move', 'sprint', 'disengage', 'stand', 'release', 'pickup', 'secure', 'handoff', 'pass', 'score', 'exit', 'strike', 'push', 'down', 'guard'];
 
+/** Talents de carrière : [prix ajouté à la valeur d'équipe, condition]. Le passif natif de même nom les exclut. */
+export const TALENTS = {
+  receiver: [20], hands: [20], agile: [25], braced: [25], medic: [20, u => u.acts.some(a => ['heal', 'balm', 'repair'].includes(a))], cooling: [25, u => u.species === 'yautja'], steady: [20], grip: [25],
+  interceptor: [20], stalker: [20], grit: [25],
+};
+/** Dangers de Carnage, un par arène, annoncés un round avant. */
+export const DANGERS = {
+  alarm: { at: 'dock', name: 'Alarme de quarantaine', d: 'Une travée sous tension : 2 dégâts et suppression.', form: 'row', dmg: 2, supp: 1, col: '#ffd23a' },
+  pour: { at: 'khepri', name: 'Coulée de métal', d: 'Une travée en fusion : 3 dégâts et chute.', form: 'row', dmg: 3, fall: 1, col: '#ff6a1a' },
+  steam: { at: 'meridian', name: 'Purge de vapeur', d: 'Une route latérale noyée : 1 dégât, chute et fumée.', form: 'side', dmg: 1, fall: 1, smoke: 1, col: '#dff2ff' },
+  lock: { at: 'colony', name: 'Sas qui claque', d: 'Les occupants sont projetés de deux cases vers le bord.', form: 'wall', push: 2, col: '#ffe14d' },
+  shift: { at: 'ziggurat', name: 'Cloisons mobiles', d: 'Trois blocs sortent du sol jusqu’au mouvement suivant.', form: 'wall', wall: 1, fall: 1, col: '#ffd27a' },
+  stalk: { at: 'canopy', name: 'Prédateur embusqué', d: 'Un tir venu des branches : 3 dégâts autour de la proie visée.', form: 'hunt', dmg: 3, col: '#ff3a3a' },
+  growth: { at: 'chapel', name: 'Poussée de résine', d: 'Entrave tout ce qui n’est pas Xénomorphe.', form: 'blast', snare: 'hosts', col: '#ffb46b' },
+  breach: { at: 'ring', name: 'Brèche', d: 'L’air s’échappe : la travée est aspirée de deux cases vers le bord.', form: 'row', push: 2, col: '#7fb8ff' },
+  riot: { at: 'prison', name: 'Cellules ouvertes', d: 'Chute dans la zone ; un réserviste rejoint chaque camp réduit.', form: 'blast', fall: 1, bench: 1, col: '#d8344a' },
+  purge: { at: 'cryo', name: 'Purge cryogénique', d: 'Froid soudain : 1 dégât et entrave.', form: 'blast', dmg: 1, snare: 1, col: '#bfeaff' },
+  pact: { at: 'ossuary', name: 'Duel contractuel', d: 'Les deux adversaires les plus proches se doivent un duel : +10 à leur prochaine frappe l’un contre l’autre.', form: 'pair', col: '#7fe3ff' },
+  subject: { at: 'salt', name: 'Spécimen libéré', d: 'La cuve éclate : 1 dégât, chute, et un Facehugger s’échappe.', form: 'blast', dmg: 1, fall: 1, larva: 1, col: '#ff5a4a' },
+};
+/** Nom de l'Élan selon l'espèce. */
+export const MOM = { human: 'Discipline', synthetic: 'Discipline', xenomorph: 'Instinct', yautja: 'Honneur' };
 export const PASSIVES = {
   none: ['—', 'Aucun passif supplémentaire.'],
   agile: ['Vif', '+10 aux esquives.'],
@@ -101,13 +125,13 @@ export const PASSIVES = {
 };
 
 // Bible 02_ROSTERS : clé, nom, coût, limite, M, PV, FOR, AGI, TEC, ARM, tags, actions propres, passif, fonction, écarts (espèce, scénario seul)
-const F = (id, name, short, species, color, accent, motto, coach, rows, start) => ({
-  id, name, short, species, color, accent, motto, coach, start,
+const F = (id, name, short, species, color, accent, motto, coach, rows, start, tale) => ({
+  id, name, short, species, color, accent, motto, coach, start, tale: tale || start, // tale : adversaire de scénario, hors budget
   units: rows.map(([key, n, cost, limit, m, hp, f, a, t, ar, tag, acts, pas, role, x]) =>
     ({ key: id + '_' + key, look: key, name: n, cost, limit, m, hp, f, a, t, ar, tag, acts: acts ? acts.split(' ') : [], pas, role, species, fac: id, nocarry: tag.includes('!'), ...x })),
 });
 export const FACTIONS = [
-  F('uscm', 'Colonial Marines', 'MARINES', 'human', '#9dbb4e', '#e3f59a', 'On entre à sept, on ressort avec le Nexus.', { agg: 1.15, pass: 1.25, risk: 1.1 }, [
+  F('uscm', 'Colonial Marines', 'MARINES', 'human', '#9dbb4e', '#e3f59a', 'On entre à sept, on ressort avec le Nexus.', { agg: 1.15, pass: 2.6, risk: 1.1 }, [
     ['recruit', 'Auxiliaire colonial', 50, 12, 6, 7, 2, 3, 2, 0, 'ligne', 'patch', 'none', 'Occupe une ligne et protège le budget des réserves.'],
     ['rifle', 'Fusilier Colonial Marine', 85, 6, 5, 9, 3, 3, 3, 1, 'ligne', 'rivet', 'steady', 'Écran principal ; tir utile pour ouvrir une route plutôt que tuer au hasard.'],
     ['runner', 'Relayeur de reconnaissance', 90, 2, 7, 7, 2, 4, 4, 0, 'coureur', 'focus', 'receiver', 'Meilleur porteur/passeur humain, vulnérable sans escorte.'],
@@ -143,7 +167,7 @@ export const FACTIONS = [
     ['elder', 'Elder', 155, 1, 5, 12, 4, 3, 4, 1, 'leader', 'order veil', 'leader', 'Coordonne une équipe sans lui donner des activations supplémentaires.'],
     ['tech', 'Technicien de chasse', 115, 1, 5, 10, 3, 3, 4, 1, 'spécialiste', 'balm veil', 'cooling', 'Maintient un chasseur en état de jouer et gère sa réserve d’énergie.'],
   ], 'elder hunter hunter scout spear net young young young young'),
-  F('corp', 'Sécurité d’entreprise', 'ENTREPRISE', 'human', '#5fd0ff', '#ffffff', 'L’actif d’abord.', { agg: 1.2, pass: 1.1, risk: 1.1 }, [
+  F('corp', 'Sécurité d’entreprise', 'ENTREPRISE', 'human', '#5fd0ff', '#ffffff', 'L’actif d’abord.', { agg: 1.2, pass: 2.4, risk: 1.1 }, [
     ['security', 'Agent de sécurité', 75, 8, 5, 9, 3, 3, 3, 1, 'ligne', 'rivet', 'steady', 'Garde les couloirs de récupération.'],
     ['retrieval', 'Récupérateur d’actifs', 90, 3, 6, 8, 2, 4, 4, 1, 'coureur', 'focus', 'hands', 'Ramasse sous pression et sécurise les contrats.'],
     ['handler', 'Opérateur de confinement', 105, 2, 5, 9, 3, 3, 4, 1, 'spécialiste', 'grab', 'grip', 'Isole une menace sans gagner de points de blessure.'],
@@ -158,8 +182,8 @@ export const FACTIONS = [
     ['executioner', 'Exécuteur', 155, 1, 4, 14, 5, 2, 2, 2, 'lourd', 'maul veil', 'grip', 'Menace de contact coûteuse en PA.'],
     ['scavenger', 'Récupérateur de clan', 110, 2, 5, 10, 3, 3, 4, 1, 'spécialiste', 'balm veil', 'cooling', 'Soutien technique d’un groupe peu discipliné.'],
     ['tyrant', 'Chef dissident', 155, 1, 5, 12, 5, 2, 3, 1, 'leader', 'duel veil', 'ritual', 'Un duelliste puissant mais moins bon passeur.'],
-  ], 'tyrant executioner stalker trapper raider raider raider raider raider'),
-  F('synthetics', 'Collectif synthétique', 'SYNTHÉTIQUES', 'synthetic', '#8aa7ff', '#ffffff', 'Le résultat est déjà calculé.', { agg: 1.15, pass: 1.1, risk: 1.05 }, [
+  ], 'stalker stalker raider raider raider raider raider raider raider raider', 'tyrant executioner stalker trapper raider raider raider raider raider'),
+  F('synthetics', 'Collectif synthétique', 'SYNTHÉTIQUES', 'synthetic', '#8aa7ff', '#ffffff', 'Le résultat est déjà calculé.', { agg: 1.15, pass: 2.4, risk: 1.05 }, [
     ['service', 'Unité de service', 65, 10, 5, 10, 3, 2, 3, 1, 'ligne', 'piston', 'steady', 'Écran bon marché, précis dans ses contraintes.'],
     ['logistics', 'Unité logistique', 90, 3, 6, 9, 3, 3, 5, 1, 'coureur', 'focus', 'receiver', 'Circulation du Nexus calculée.'],
     ['guard', 'Unité de protection', 115, 3, 4, 12, 4, 2, 3, 2, 'spécialiste', 'baton', 'bodyguard', 'Protège une route et intercepte les dégâts.'],
@@ -167,7 +191,7 @@ export const FACTIONS = [
     ['siege', 'Unité industrielle lourde', 165, 1, 4, 15, 5, 1, 3, 2, 'lourd', 'barrier', 'braced', 'Construit une défense temporaire sans pouvoir fermer le terrain.'],
     ['overseer', 'Nœud de coordination', 135, 1, 5, 11, 3, 3, 5, 1, 'leader', 'overclock', 'link', 'Distribue de la mobilité, jamais des activations.'],
   ], 'overseer siege logistics logistics guard analyst service service service service'),
-  F('penal', 'Ligue pénale', 'PÉNALE', 'human', '#f28a1e', '#ffe14d', 'Personne ne sort seul.', { agg: 1.2, pass: .9, risk: 1.25 }, [
+  F('penal', 'Ligue pénale', 'PÉNALE', 'human', '#f28a1e', '#ffe14d', 'Personne ne sort seul.', { agg: 1.2, pass: 2, risk: 1.25 }, [
     ['scavenger', 'Récupérateur pénal', 45, 12, 6, 7, 2, 3, 2, 0, 'ligne', 'patch', 'grit', 'Réserve accessible et défense sacrificielle choisie.'],
     ['courier', 'Coursier', 75, 4, 7, 7, 2, 4, 3, 0, 'coureur', 'focus', 'runner', 'Progression rapide tant qu’il n’est pas encerclé.'],
     ['brawler', 'Bagarreur', 80, 4, 5, 10, 4, 2, 1, 1, 'ligne', '', 'grip', 'Ouvre une route sans arme de luxe.'],
@@ -175,7 +199,7 @@ export const FACTIONS = [
     ['medic', 'Secouriste de fortune', 80, 2, 5, 8, 2, 3, 3, 0, 'spécialiste', 'heal', 'none', 'Soigne juste assez pour garder un écran.'],
     ['foreman', 'Meneur des condamnés', 110, 1, 5, 10, 3, 3, 3, 1, 'leader', 'order', 'grit', 'Maintient la cohésion sans excellent équipement.'],
   ], 'foreman courier courier brawler brawler brawler saboteur medic scavenger scavenger scavenger scavenger'),
-  F('cult', 'Culte du Circuit Noir', 'CULTE', 'human', '#b06bff', '#c8ff6b', 'Elle nous entend déjà.', { agg: 1.2, pass: 1, risk: 1.2 }, [
+  F('cult', 'Culte du Circuit Noir', 'CULTE', 'human', '#b06bff', '#c8ff6b', 'Elle nous entend déjà.', { agg: 1.2, pass: 2.2, risk: 1.2 }, [
     ['acolyte', 'Acolyte', 50, 12, 5, 8, 2, 3, 2, 0, 'ligne', 'patch', 'grit', 'Écran humain déterminé ; aucune immunité alien gratuite.'],
     ['bearer', 'Porte-offrande', 80, 3, 6, 8, 2, 4, 3, 0, 'coureur', 'focus', 'hands', 'Ramasse et progresse malgré un marquage simple.'],
     ['resin_worker', 'Opérateur de résine', 95, 2, 5, 9, 2, 3, 4, 1, 'spécialiste', 'hyphae', 'nettech', 'Contrôle limité grâce à un équipement de confinement original.'],
@@ -190,7 +214,7 @@ export const FACTIONS = [
     ['spined', 'Spécimen épineux', 140, 2, 5, 10, 4, 3, 2, 1, 'spécialiste', 'hyphae', 'brinepool', 'Verrouille une route et prolonge une flaque à sa mort.'],
     ['bulwark', 'Spécimen rempart', 185, 1, 4, 16, 6, 1, 0, 2, 'lourd !', 'charge', 'braced', 'Grosse pression de ligne sans capacité de porter.'],
     ['alpha', 'Alpha expérimental', 170, 1, 5, 13, 5, 3, 2, 1, 'leader', 'bellow', 'pack', 'Oriente la meute par sa présence dans les scénarios.'],
-  ], 'alpha bulwark red_runner spined red_warrior red_drone red_drone red_drone'),
+  ], 'alpha red_runner red_runner red_drone red_drone red_drone red_drone red_drone red_drone red_drone', 'alpha bulwark red_runner spined red_warrior red_drone red_drone red_drone'),
 ];
 // Stars de la bible : une au maximum par équipe, réservées aux Chroniques ; `pve` : scénario seulement.
 const L = (fac, look, name, cost, m, hp, f, a, t, ar, tag, acts, pas, role, x) => ({ key: fac + '_L' + look, look, name, cost, limit: 1, m, hp, f, a, t, ar, tag: ('star ' + tag).trim(), acts: acts.split(' '), pas, role, species: FACTIONS.find(x => x.id === fac).species, fac, nocarry: tag.includes('!'), star: true, ...x });
