@@ -31,6 +31,12 @@ La relance 0.1 à la racine et la bible restent inchangées, à un lien près.
 ## Rendu
 
 HDR, MSAA, occlusion ambiante, rayons solaires, bloom, ombres, nuages volumétriques calculés par bandes, soleil, lune, étoiles et aurore, heure du jour, pluie, orage avec éclairs, neige, sable, braises, brume, vide orbital, grotte, sol mouillé avec réflexion planaire, paysage chargé par blocs autour de la caméra, trois niveaux de détail pour le paysage et les personnages, deux pour la foule, résolution dynamique, quatre qualités.
+
+- **Matières.** Douze matières sont calculées par la carte graphique au démarrage : béton, tôle larmée, coque, acier, roche, sable, sous-bois, glace, résine, écorce, glyphes et pavés. Chacune fournit une carte de normales, de hauteur et d'occlusion, projetée sur trois axes. Le sol de chaque arène en mélange deux, avec un relief de parallaxe.
+- **Lumière.** Ombres directionnelles douces, plus floues loin de l'objet qui les projette. Diffusion sous la peau, la résine et la chair. Liseré de Fresnel. Courbe ACES filmique. Le bloom vise surtout les surfaces émissives.
+- **Air et eau.** Brume volumétrique traversée par le soleil, quatre projecteurs et les éclairs de tir. Caustiques sur les surfaces des arènes humides. Réflexions planaires floutées selon la rugosité.
+- **Qualité basse.** Brume volumétrique coupée, matières à 256 pixels.
+
 La météo ne modifie jamais les règles.
 
 ## Animation, effets et son
@@ -68,6 +74,10 @@ Les 66 profils, les 12 Stars, la Reine et les Facehuggers sont sculptés au lanc
 - **Niveaux de détail.** Trois par profil : environ 100 000 à 360 000 triangles en gros plan, 30 000 à 115 000 en jeu, 9 000 à 36 000 au loin. La qualité basse n'utilise jamais le premier.
 - **Chargement.** La sculpture tourne dans des Workers. Le match attend au plus 6 secondes ; les modèles non prêts apparaissent ensuite, puis les gros plans.
 
+## Vestiaire
+
+34 tenues et 40 armes de rechange, toutes gratuites, choisies par joueur en Ligue et par équipe en match rapide, avec essai en 3D. Elles ne changent que l'image : ni caractéristiques, ni jets, ni empreinte de match. Sept familles d'armes à feu ont leur propre effet de tir. L'ordinateur s'habille parfois. Le choix est gardé dans les reprises et les archives, et transmis en duel à distance après contrôle. La Reine et le Power Loader gardent leur silhouette.
+
 ## Mesures
 
 Entre deux ordinateurs de même niveau, donc indicatives.
@@ -83,12 +93,14 @@ Les 36 missions, 18 contrats et 12 Chroniques sont gagnés au moins une fois en 
 
 - **Équilibrage non atteint.** Trop de nuls. La Ruche et le Laboratoire dominent, les Marines sont en retrait, avec les valeurs exactes de la bible. Express et tournoi n'ont pas été remesurés avec ces équipes. La cible de 45 à 55 % n'est pas atteinte. Il faut des parties humaines.
 - **Pas de multijoueur en ligne classé.** Il demanderait un serveur faisant autorité, des comptes et un hébergement. Le duel à distance est amical : un joueur malveillant peut prévoir les tirages. Il a été testé entre deux onglets d'une même machine, pas entre deux réseaux. Certains routeurs bloqueront la liaison.
+- Le nouveau rendu coûte plus cher : en rendu logiciel, l'image prend environ 1,5 fois plus de temps en qualité basse et 1,8 fois en haute, sur deux arènes mesurées sans joueurs. La résolution dynamique et le choix de qualité compensent.
 - Performances mesurées seulement en rendu logiciel. Aucun essai sur carte graphique ou téléphone réel.
 - Personnages, décors et sons sont procéduraux : pas de capture de mouvement, de doublage ni de textures peintes. Les visages humains restent génériques, y compris ceux des Stars.
 - Préparer les modèles de deux équipes a pris 5 à 13 secondes sur la machine de test, avec un rendu logiciel qui occupait le même processeur. Durée inconnue sur téléphone.
+- Vestiaire : pas testé en duel à distance réel, et deux des sept effets de tir seulement (flamme et roquette) ont été vus à l'écran.
 - Interface et commentaire en français seulement.
 - Le mode de fer décourage la triche mais ne l'empêche pas : la sauvegarde reste modifiable dans le navigateur.
 
 ## Organisation
 
-`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `hub.js` bases · `models.js` corps et équipements · `sculpt.js` maillage des volumes, aussi exécuté en Worker · `units.js` personnages en jeu · `names.js` noms · `anim.js` gestes · `life.js` arènes vivantes · `fx.js` · `audio.js` · `voice.js` commentaire · `dev.js` panneau de test · `../sw.js` hors ligne · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.
+`engine.js` règles déterministes (une partie = configuration + commandes) · `ai.js` · `career.js` ligue · `story.js` campagnes et Chroniques · `data.js` contenu · `scene.js` rendu · `arena.js` décors · `maps.js` matières · `looks.js` tenues et armes · `hub.js` bases · `models.js` corps et équipements · `sculpt.js` maillage des volumes, aussi exécuté en Worker · `units.js` personnages en jeu · `names.js` noms · `anim.js` gestes · `life.js` arènes vivantes · `fx.js` · `audio.js` · `voice.js` commentaire · `dev.js` panneau de test · `../sw.js` hors ligne · `board.js` vue de match · `net.js` duel à distance · `main.js` interface · `worker.js` calculs hors du fil principal.

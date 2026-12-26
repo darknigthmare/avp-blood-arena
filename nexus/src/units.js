@@ -4,19 +4,23 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Kit, kitMat, pos } from './arena.js';
 import { UNITS, ACTIONS } from './data.js';
 import { clipFor, named, blend } from './anim.js';
+import { lookOf, lookKey, ARMS } from './looks.js';
 import { build, carved, hugger, STANCE, stanceOf, QUAD, TAIL } from './models.js';
 
 const PI = Math.PI, cache = new Map(); let mat;
-const geos = d => { const k = `${d.fac}_${d.look}`; if (!cache.has(k)) cache.set(k, build(d)); return cache.get(k); };
-export const preload = keys => { const L = keys.map(k => geos(UNITS[k])); hugger(); return carved().then(() => { if (Actor.detail > 1) L.forEach((g, i) => setTimeout(g.fine, i * 60)); }); };
+const geos = (d, look) => { const l = lookOf(d, look), k = `${d.fac}_${d.look}~${lookKey(l)}`; if (!cache.has(k)) cache.set(k, { ...build(d, l), k, use: 0, extra: !!(l.skin || l.arm) }); return cache.get(k); };
+/** Une apparence choisie au Vestiaire quitte la mémoire avec son dernier porteur ; les modèles d'origine restent. */
+const drop = g => { if (!--g.use && g.extra) { cache.delete(g.k); g.kill(); } };
+/** `list` : couples [profil, apparence]. */
+export const preload = list => { const L = [...new Set(list.map(([k, look]) => geos(UNITS[k], look)))]; hugger(); return carved().then(() => { if (Actor.detail > 1) L.forEach((g, i) => setTimeout(g.fine, i * 60)); }); };
 
 const RISE = { k: [[.5, { c: [.75, .2, 0], n: [-.3, 0, 0], A: [-1.1, 0, -.2], F: [-.1], B: [-.6, 0, .3], E: [-.8], L: [-1.3], S: [1.4], R: [.1], T: [1.4], Y: -.3 }]] };
 export class Actor {
   /** Niveau de gros plan : 0 jamais, 1 sculpté à la première approche de la caméra, 2 préparé dès le début du match. */
   static detail = 2;
   /** `key` : profil du jeu, ou fiche minimale { fac, look, species, f } pour une créature neutre. */
-  constructor(key, color, away = 0) {
-    const d = this.d = UNITS[key] || key, { bones, g, scale, fine } = geos(d); this.fine = fine; mat ||= kitMat({ surf: { snow: .35, bump: .5, grime: .22, kinds: true } }); this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); this.heavy = d.f >= 5; this.scale = scale; this.stance = d.species === 'xenomorph' && STANCE[stanceOf(d.look)]; this.quad = QUAD.has(d.look); this.rear = 0; this.body.scale.setScalar(this.scale);
+  constructor(key, color, away = 0, look) {
+    const d = this.d = UNITS[key] || key, G = this.set = geos(d, look), { bones, g, scale, fine } = G; G.use++; this.gear = ARMS[lookOf(d, look).arm]; this.fine = fine; mat ||= kitMat({ surf: { snow: .35, bump: .5, grime: .22, kinds: true } }); this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); this.heavy = d.f >= 5; this.scale = scale; this.stance = d.species === 'xenomorph' && STANCE[stanceOf(d.look)]; this.quad = QUAD.has(d.look); this.rear = 0; this.body.scale.setScalar(this.scale);
     this.b = {}; const B = bones.map(([n, p, x, y, z]) => { const b = new T.Bone(); b.position.set(x, y, z); b.rest = b.position.clone(); this.b[n] = b; return b; }); bones.forEach(([, p], i) => (p < 0 ? this.body : B[p]).add(B[i])); this.body.updateMatrixWorld(true);
     this.body.scale.setScalar(1); this.root.updateMatrixWorld(true); const sk = new T.Skeleton(B); this.mat = mat;
     this.lods = g.map((x, i) => { const m = new T.SkinnedMesh(x, mat); m.bind(sk, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.visible = false; m.boundingSphere = new T.Sphere(new T.Vector3(0, 1.2, 0), 4); this.body.add(m); return m; }); this.body.scale.setScalar(this.scale);
@@ -42,7 +46,7 @@ export class Actor {
     let P; {
       const st = Math.sin(q), sw = (.55 + .35 * run) * (H ? .85 : 1), g = S.guard ? .35 : 0, kb = Math.max(0, Math.cos(q)) * .95 * m, kc = Math.max(0, -Math.cos(q)) * .95 * m, sway = X ? Math.sin(q) * .06 * m + Math.sin(w * .8) * .025 : 0, rig = sp === 'synthetic' ? .55 : 1; // l'androïde bouge peu et droit
       P = { X: 0, Y: br * .012 * tired + (Math.abs(Math.cos(q)) * .06 - .03) * m * (1 + H * .7) * rig - (S.guard ? .12 : 0), Z: 0, p: [(.2 + run * .16) * m * .5, 0, this.lean + sway], c: [(S.guard ? .22 : .04) + .1 * m + br * .018 * tired + (1 - (S.hp ?? 1)) * .1, -st * .16 * m, (H ? Math.sin(q) * .06 * m : 0) - sway * .6], n: [-.06 + tilt , Math.sin(w * (X ? .9 : .5)) * (X ? .24 : .16) * rig * (1 - m) + this.lk, 0],
-        L: [-st * sw * m - g, 0, .03 + H * .05], R: [st * sw * m - g * .3, 0, -.03 - H * .05], S: [kb + g + .04], T: [kc + g + .04], B: [st * .6 * m + .05 * br, 0, .14 + H * .1], A: [-st * .6 * m - .25, 0, -.14 - H * .1], E: [-.25 - .7 * m * run], F: [-.45 - .5 * m * run], w: this.d.look === 'bow' ? .5 : .95, t: [0, 0, 0], j: [0] };
+        L: [-st * sw * m - g, 0, .03 + H * .05], R: [st * sw * m - g * .3, 0, -.03 - H * .05], S: [kb + g + .04], T: [kc + g + .04], B: [st * .6 * m + .05 * br, 0, .14 + H * .1], A: [-st * .6 * m - .25, 0, -.14 - H * .1], E: [-.25 - .7 * m * run], F: [-.45 - .5 * m * run], w: (this.gear?.w || this.d.look) === 'bow' ? .5 : .95, t: [0, 0, 0], j: [0] };
       if (S.guard) Object.assign(P, { B: [-1.05, -.35, .1], A: [-1.1, .35, -.1], E: [-1.2], F: [-1] }); if (S.carry) { P.B = [-.75, -.55, .1]; P.E = [-1.25]; if (!m) { P.A = [-.75, .55, -.1]; P.F = [-1.2]; } }
       if (a) blend(P, a.c, a.loop > 1 ? k * a.loop % 1 : k, a.mir);
       const up = down ? 0 : Math.sin(Math.min(1, F * 1.15) * PI) * .9; if (up > .02) blend(P, RISE, .5 * up); // relevé : un genou, une main, puis debout
@@ -73,7 +77,7 @@ export class Actor {
     const on = this.veil > .05; if (on === this.isG) return; this.isG = on; if (on) { Actor.g ||= new T.MeshPhysicalMaterial({ color: '#bfefff', transparent: true, opacity: .3, roughness: .05, metalness: 0, emissive: '#2b7f9a', emissiveIntensity: .35, iridescence: 1, iridescenceIOR: 1.4 }); }
     this.lods.forEach(x => { x.material = on ? Actor.g : this.mat; x.castShadow = !on; });
   }
-  dispose() { this.root.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.lods[0].skeleton.dispose(); this.aura?.material.dispose(); }
+  dispose() { drop(this.set); this.root.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.lods[0].skeleton.dispose(); this.aura?.material.dispose(); }
 }
 /** Le Nexus : capsule d'arène à anneaux gyroscopiques. */
 export function makeNexus() {

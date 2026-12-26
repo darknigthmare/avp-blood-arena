@@ -42,7 +42,7 @@ export const upkeep = c => Math.ceil(teamValue(c) * .03);
 
 /** Effectif apte ; complété par des secours de base non revendables si nécessaire. */
 export function fieldRoster(c) {
-  const ok = c.roster.filter(r => !r.out).map(r => ({ key: r.key, name: r.name, sk: r.sk, eq: r.eq || [], uid: r.uid }));
+  const ok = c.roster.filter(r => !r.out).map(r => ({ key: r.key, name: r.name, sk: r.sk, eq: r.eq || [], uid: r.uid, ...(r.skin && { skin: r.skin }), ...(r.arm && { arm: r.arm }) }));
   const base = FAC[c.fac].units[0].key; let n = 0; while (ok.length < 7) ok.push({ key: base, name: 'Secours ' + ++n, sk: [], uid: -n });
   return ok.slice(0, 12);
 }
@@ -188,6 +188,7 @@ export function parseSave(txt) {
   if (c && (['hist', 'hall', 'staff'].some(k => c[k] && !Array.isArray(c[k])) || c.staff?.some(x => !STAFF[x?.job] || typeof x.name !== 'string') || c.hall?.some(x => !UNITS[x?.key]) || c.color && !COLORS.includes(c.color) || c.badge && !EMBLEMS.includes(c.badge))) throw Error('Carrière invalide.');
   if (o.forms && Object.entries(o.forms).some(([f, l]) => !FAC[f] || !Array.isArray(l) || l.some(p => !Array.isArray(p) || !p.every(Number.isInteger)))) throw Error('Formations invalides.');
   for (const [id, k] of Object.entries(o.camps || {})) if (!CAMPAIGNS[id] || k.id !== id || !FAC[k.fac] || !Number.isInteger(k.step) || !k.up || !k.flags || ![k.hurt, k.side, k.ev, k.log].every(Array.isArray) || !Number.isFinite(k.cash)) throw Error('Campagne invalide.');
+  if (o.wear && (typeof o.wear !== 'object' || Array.isArray(o.wear))) delete o.wear;
   if (o.stars && !(Array.isArray(o.stars) && o.stars.every(x => UNITS[x]?.star))) throw Error('Stars invalides.');
   return o;
 }
