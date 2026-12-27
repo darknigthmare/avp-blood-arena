@@ -78,7 +78,7 @@ export const lookKey = l => `${l?.skin || ''}~${l?.arm || ''}`;
 export const LUCK = 'hasard', dice = (...a) => { let h = 2166136261; for (const c of a.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 /** Apparence d'une unité d'un match : son propre choix, sinon celui de l'équipe. Au hasard, un même profil porte la même tenue dans tout le match. */
 export function worn(cfg, team, i) {
-  const t = cfg?.teams?.[team], r = t?.roster?.[i], d = UNITS[r?.key]; if (!d) return {};
+  const t = team === 2 ? cfg?.ally : cfg?.teams?.[team], r = t?.roster?.[i], d = UNITS[r?.key]; if (!d) return {};
   const pick = (k, list) => { const v = r[k] ?? t.wear?.[k]; return v === LUCK ? [undefined, ...list][dice(cfg.seed, team, k, r.key) % (list.length + 1)] : v; };
   return lookOf(d, { skin: pick('skin', skinsOf(d)), arm: pick('arm', armsOf(d)) });
 }

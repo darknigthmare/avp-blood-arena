@@ -21,7 +21,7 @@ export const CAMPAIGNS = {
       m(2, 'Laboratoire silencieux', 'black_lab', 'cryo', 1, 'snow', 1, { ...long, data: [[11, 3], [12, 10], [15, 6], [17, 10]], dark: [[9, 0, 16, 5], [9, 8, 16, 13]], drone: [12, 6], goal: [['data', 3], ['nexus']] }, 'Le courant est coupé. Deux secteurs sont dans le noir : on n’y vise rien au-delà de trois cases, sauf si votre drone a balayé la zone. Ramassez trois disques en marchant dessus, puis repartez avec le Nexus.'),
       m(2, 'Jugement du clan', 'yautja', 'ziggurat', 17.8, 'clear', 1, { target: true, goal: [['target'], ['goals', 1]] }, 'Un clan Yautja accepte de vous juger. Le verdict se prononce en deux temps : vaincre son Elder, puis déposer sous ses yeux.'),
       m(2, 'Brèche', 'hive', 'khepri', 23, 'ember', 1, { halves: 1, len: 9, recv: 0, hold: 3, reinf: [2, 4], goal: [['exit', 3]] }, 'Le confinement de la fonderie a cédé. Le sas ne s’ouvre qu’au quatrième round. Tenez, puis faites sortir trois des vôtres par le but adverse.', { medic: { mom: 1, note: 'Les condamnés soignés après le quai vous ouvrent un couloir.' } }),
-      m(3, 'Adversaires d’hier', 'penal', 'salt', 12, 'sand', 2, { goal: [['goals', 1], ['alive', 5]] }, 'La Ligue pénale veut sortir aussi. Montrez un dépôt aux caméras et gardez cinq unités debout : le convoi aura besoin de bras.'),
+      m(3, 'Adversaires d’hier', 'corp', 'salt', 12, 'sand', 1, { ...long, len: 10, cap: 5, ally: true, goal: [['goals', 1], ['pact', 2]] }, 'La Ligue pénale veut sortir aussi. Pas de fusion, pas de chef commun : ils jouent leurs propres coups. Vous montrez un dépôt aux caméras, deux des leurs passent le sas de l’Entreprise. Chacun son but, une seule route.'),
       m(3, 'L’arène se ferme', 'synthetics', 'ring', 0, 'clear', 2, { ...long, haz: true, goal: [['goals', 1]] }, 'Vale coupe les sorties et rallume les pièges. Les dalles brillent un round avant de brûler. Un seul dépôt ouvre le sas de secours.'),
       m(3, 'Dette de sang', 'bad_blood', 'canopy', 19.6, 'rain', 2, { target: true, goal: [['target']] }, 'Les Bad Blood chassent pour le Circuit et portent vos plaques en collier. Trouvez leur chef dissident et finissez-en.', { leak: { foeMom: 1, note: 'Vos fuites les ont prévenus : les Bad Blood jouent avec un Élan d’avance.' } }),
       m(3, 'Dernière diffusion', 'black_lab', 'dock', 23.5, 'storm', 2, { beastAt: 3, goal: [['win'], ['goals', 1]] }, 'Tout le Circuit regarde. Au troisième round, Vale lâche la Reine sur les docks. Après ce match, l’antenne appartient à celui qui est encore debout.'),
@@ -88,6 +88,8 @@ export const CAMPAIGNS = {
   },
 };
 
+/** Le camp qui s'allie dans « Adversaires d'hier » : la Ligue pénale, ou des Marines si vous la dirigez déjà. */
+const allies = fac => { const f = fac === 'penal' ? 'uscm' : 'penal'; return { fac: f, roster: (f === 'penal' ? ['foreman', 'saboteur', 'courier', 'brawler'] : ['sergeant', 'runner', 'rifle', 'medic']).map((k, i) => ({ key: `${f}_${k}`, name: nameFor(`${f}_${k}`, i * 5 + 2), sk: [], uid: 100 + i })) }; };
 /** Configuration d'une mission, avec les effets du hub et des décisions. */
 export function missionCfg(c, x, seed) {
   const T = CAMPAIGNS[c.id], fx = Object.entries(x.when || {}).filter(([f]) => c.flags[f]).map(([, v]) => v), sum = q => fx.reduce((n, v) => n + (v[q] || 0), 0);
@@ -95,7 +97,7 @@ export function missionCfg(c, x, seed) {
   if (x.scn.cage) roster.push({ key: FAC[c.fac].units[0].key, name: 'Captif', sk: ['grit'], uid: 99, held: true });
   if (x.scn.drone) roster[0] = { ...roster[0], eq: [...(roster[0].eq || []).filter(e => EQUIP[e].slot !== 'util'), 'drone'] };
   const h = T.missions.includes(x);
-  return { seed, arena: x.arena, ...(h && { weather: x.weather, hour: x.hour }), toss: !x.scn.halves, scn: x.scn, teams: [{ fac: c.fac, roster, mom: c.up.tac + (c.mom || 0) + sum('mom') }, { fac: x.foe, roster: foe, mom: sum('foeMom') }] };
+  return { seed, arena: x.arena, ...(h && { weather: x.weather, hour: x.hour }), toss: !x.scn.halves, scn: x.scn, ...(x.scn.ally && { ally: allies(c.fac) }), teams: [{ fac: c.fac, roster, mom: c.up.tac + (c.mom || 0) + sum('mom') }, { fac: x.foe, roster: foe, mom: sum('foeMom') }] };
 }
 /** Une équipe déjà affrontée revient avec ses survivants : ses pertes manquent, ceux qui vous ont mis à terre sont devenus Tenaces. */
 export const rivals = (c, fac) => { const k = c.foes?.[fac], l = starter(fac, 1).map((r, i) => ({ ...r, uid: i, name: k ? nameFor(r.key, i * 11 + 5) : '', sk: k?.grudge.includes(i) && UNITS[r.key].pas !== 'grit' ? ['grit'] : [] })); if (!k) return l; const spare = l.length - 7, gone = k.out.slice(0, Math.max(0, spare)); return l.filter(r => !gone.includes(r.uid)); };

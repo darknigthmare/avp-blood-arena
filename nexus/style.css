@@ -53,3 +53,4 @@ body.hc{--pan:#000;--ln:#ffffffb0;--mu:#e6edf2;--tx:#fff}body.hc .tag i{outline:
 #dev{position:fixed;right:8px;bottom:8px;z-index:30;background:#000d;border:1px solid var(--ln);padding:8px 10px;font:12px/1.5 ui-monospace,monospace;max-width:320px}#dev pre{margin:0 0 6px;white-space:pre-wrap;word-break:break-all}#dev button,#dev select{font-size:12px;padding:2px 6px;min-height:26px}
 @media(orientation:portrait) and (max-width:620px){.sb{top:60px;width:calc(100vw - 20px)}.list{top:126px;max-height:calc(100dvh - 330px)}.tip{top:126px}}
 .use{display:flex;gap:4px;flex-wrap:wrap}.use span{background:#ffffff14;border-radius:3px;padding:1px 7px;font-size:calc(13px*var(--k))}
+.clock{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:10px;padding:6px 12px;background:var(--pan);font-variant-numeric:tabular-nums}.clock:empty{display:none}.clock.low{color:#ff6b57}

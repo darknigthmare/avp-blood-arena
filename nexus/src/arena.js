@@ -1,4 +1,5 @@
 // Arènes : sol, obstacles, tribunes, foule instanciée, paysage streamé par blocs avec LOD.
+import { tr } from './i18n.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -302,7 +303,7 @@ export function buildArena(stage, a, colA, colB, short = false) {
   /** LOD de la foule et effacement des tribunes situées entre la caméra et le terrain. */
   G.view = (c, cut = true) => { G.cones.forEach(q => { q.visible = !stage.q.fog; }); const p = c.position, d = [p.z, -p.z, p.x, -p.x], e = [16, 16, 27, 27]; G.side.forEach((g, i) => { g.visible = !(cut && d[i] > e[i]); for (const m of G.crowd[i]) if (m.lods) m.geometry = m.lods[Math.min(2, (d[i] > -14 ? 0 : d[i] > -34 ? 1 : 2) + (stage.q.id === 'low' ? 1 : 0))]; }); };
   G.sides = flip => { const [l, r] = flip ? [colB, colA] : [colA, colB]; stage.floorU.uCA.value.set(l); stage.floorU.uCB.value.set(r); G.gates[0].material.uniforms.uC.value.set(l); G.gates[1].material.uniforms.uC.value.set(r); }; G.sides(false);
-  G.score = (n, s, sub) => { const c = G.board.getContext('2d'), w = 1024; c.fillStyle = '#05080c'; c.fillRect(0, 0, w, 320); c.textAlign = 'center'; c.font = '600 44px "Arial Narrow",sans-serif'; [[colA, n[0], s[0], 210], [colB, n[1], s[1], 814]].forEach(([q, t, v, x]) => { c.fillStyle = q; c.fillRect(x - 180, 22, 360, 8); c.fillText(t, x, 84, 370); c.font = '800 190px "Arial Narrow",sans-serif'; c.fillText(v, x, 262); c.font = '600 44px "Arial Narrow",sans-serif'; }); c.fillStyle = '#dfe8ee'; c.fillText(sub, 512, 170, 220); G.boardT.needsUpdate = true; };
+  G.score = (n, s, sub) => { n = n.map(tr); sub = tr(sub); const c = G.board.getContext('2d'), w = 1024; c.fillStyle = '#05080c'; c.fillRect(0, 0, w, 320); c.textAlign = 'center'; c.font = '600 44px "Arial Narrow",sans-serif'; [[colA, n[0], s[0], 210], [colB, n[1], s[1], 814]].forEach(([q, t, v, x]) => { c.fillStyle = q; c.fillRect(x - 180, 22, 360, 8); c.fillText(t, x, 84, 370); c.font = '800 190px "Arial Narrow",sans-serif'; c.fillText(v, x, 262); c.font = '600 44px "Arial Narrow",sans-serif'; }); c.fillStyle = '#dfe8ee'; c.fillText(sub, 512, 170, 220); G.boardT.needsUpdate = true; };
   G.dispose = () => { G.gone = 1; G.crowd.flat().forEach(m => m.lods?.forEach(g => g.dispose())); stage.scene.remove(G); G.traverse(o => { o.geometry?.dispose(); if (o.material) o.material.dispose(); }); G.boardT.dispose(); };
   if (a.biome === 'orbit') ringHull(G, a);
   stage.scene.add(G); return G;

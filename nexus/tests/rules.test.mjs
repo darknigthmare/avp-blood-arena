@@ -73,7 +73,7 @@ test('R36-R42 dégâts, poussée, tirs', () => {
   const [z, a, b] = scene('uscm', 'hive', [[0, 'rifle', 9, 6], [1, 'drone', 9, 5]]); go(z, a, 'push', 9, 5); A.equal(b.y, 4); A.equal(b.hp, 9);
   const [q, c, d] = scene('uscm', 'hive', [[0, 'rifle', 8, 5], [1, 'drone', 9, 5]]); go(q, c, 'push', 9, 5); A.ok(d.prone && d.x === 9); // massif derrière
   const [k, f] = scene('uscm', 'hive', [[0, 'rifle', 8, 5], [1, 'drone', 13, 5]]); A.match(E.preview(k, { u: f.id, a: 'rivet', x: 13, y: 5 }).why, /Ligne de vue/);
-  const [m, g, h] = scene('uscm', 'hive', [[0, 'rifle', 5, 5], [1, 'drone', 8, 5]]); go(m, g, 'rivet', 8, 5, false); A.equal(h.hp, 9); A.deepEqual([g.ch.rivet, m.teams[0].shots, g.ap], [2, 1, 1]); m.teams[0].shots = 0; A.match(E.whyNot(m, m.units.find(x => x.on), 'rivet'), /offensive|jeton/);
+  const [m, g, h] = scene('uscm', 'hive', [[0, 'rifle', 5, 5], [1, 'drone', 8, 5]]); go(m, g, 'rivet', 8, 5, false); A.equal(h.hp, 9); A.deepEqual([g.ch.rivet, m.teams[0].shots, g.ap], [2, E.RULES.fire.uscm - 1, 1]); m.teams[0].shots = 0; A.match(E.whyNot(m, m.units.find(x => x.on), 'rivet'), /offensive|jeton/);
 });
 test('R43-R53 énergie, voile, caustique', () => {
   const [s, u, e] = scene('yautja', 'hive', [[0, 'hunter', 5, 5], [1, 'spitter', 8, 5]]); u.en = 0; A.match(E.whyNot(s, u, 'ray'), /Énergie/); u.en = 3; go(s, u, 'veil'); A.ok(u.veil); A.equal(u.en, 1);

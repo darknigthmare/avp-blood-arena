@@ -182,7 +182,7 @@ export const FACTIONS = [
     ['executioner', 'Exécuteur', 155, 1, 4, 14, 5, 2, 2, 2, 'lourd', 'maul veil', 'grip', 'Menace de contact coûteuse en PA.'],
     ['scavenger', 'Récupérateur de clan', 110, 2, 5, 10, 3, 3, 4, 1, 'spécialiste', 'balm veil', 'cooling', 'Soutien technique d’un groupe peu discipliné.'],
     ['tyrant', 'Chef dissident', 155, 1, 5, 12, 5, 2, 3, 1, 'leader', 'duel veil', 'ritual', 'Un duelliste puissant mais moins bon passeur.'],
-  ], 'stalker stalker raider raider raider raider raider raider raider raider', 'tyrant executioner stalker trapper raider raider raider raider raider'),
+  ], 'stalker stalker stalker raider raider raider raider raider raider raider', 'tyrant executioner stalker trapper raider raider raider raider raider'),
   F('synthetics', 'Collectif synthétique', 'SYNTHÉTIQUES', 'synthetic', '#8aa7ff', '#ffffff', 'Le résultat est déjà calculé.', { agg: 1.15, pass: 2.4, risk: 1.05 }, [
     ['service', 'Unité de service', 65, 10, 5, 10, 3, 2, 3, 1, 'ligne', 'piston', 'steady', 'Écran bon marché, précis dans ses contraintes.'],
     ['logistics', 'Unité logistique', 90, 3, 6, 9, 3, 3, 5, 1, 'coureur', 'focus', 'receiver', 'Circulation du Nexus calculée.'],
@@ -198,7 +198,7 @@ export const FACTIONS = [
     ['saboteur', 'Saboteur', 90, 2, 6, 8, 2, 3, 4, 0, 'spécialiste', 'smoke rivet salvage', 'salvager', 'Cache les lignes de tir mais pas les positions en standard.'],
     ['medic', 'Secouriste de fortune', 80, 2, 5, 8, 2, 3, 3, 0, 'spécialiste', 'heal', 'none', 'Soigne juste assez pour garder un écran.'],
     ['foreman', 'Meneur des condamnés', 110, 1, 5, 10, 3, 3, 3, 1, 'leader', 'order', 'grit', 'Maintient la cohésion sans excellent équipement.'],
-  ], 'foreman courier courier brawler brawler brawler saboteur medic scavenger scavenger scavenger scavenger'),
+  ], 'foreman courier courier courier brawler brawler brawler saboteur saboteur medic scavenger scavenger'),
   F('cult', 'Culte du Circuit Noir', 'CULTE', 'human', '#b06bff', '#c8ff6b', 'Elle nous entend déjà.', { agg: 1.2, pass: 2.2, risk: 1.2 }, [
     ['acolyte', 'Acolyte', 50, 12, 5, 8, 2, 3, 2, 0, 'ligne', 'patch', 'grit', 'Écran humain déterminé ; aucune immunité alien gratuite.'],
     ['bearer', 'Porte-offrande', 80, 3, 6, 8, 2, 4, 3, 0, 'coureur', 'focus', 'hands', 'Ramasse et progresse malgré un marquage simple.'],
@@ -206,7 +206,7 @@ export const FACTIONS = [
     ['zealot', 'Zélote', 90, 3, 5, 10, 4, 2, 2, 0, 'ligne', 'grab', 'grip', 'Menace d’entrave au contact.'],
     ['warden', 'Gardien de confinement', 135, 1, 4, 13, 4, 2, 3, 2, 'lourd', 'barrier', 'braced', 'Porte le matériel qui sépare le culte de ses spécimens.'],
     ['voice', 'Voix du culte', 120, 1, 5, 9, 2, 3, 5, 0, 'leader', 'order', 'leader', 'Organise les porteurs sans commander magiquement une Reine.'],
-  ], 'voice warden bearer bearer resin_worker resin_worker zealot zealot acolyte acolyte acolyte acolyte'),
+  ], 'voice bearer bearer bearer zealot zealot zealot resin_worker resin_worker acolyte acolyte'),
   F('black_lab', 'Laboratoire aberrant', 'LABORATOIRE', 'xenomorph', '#ff4f7b', '#ffd0dc', 'Échantillon non conforme.', { agg: 1.25, pass: .7, risk: 1.2 }, [
     ['red_drone', 'Drone — souche rouge', 85, 8, 6, 10, 3, 3, 1, 1, 'ligne', 'sweep', 'pack', 'Ligne de spécimens sous protocole de scénario.'],
     ['red_runner', 'Runner — souche rouge', 90, 3, 7, 8, 3, 5, 1, 0, 'coureur', 'leap', 'agile', 'Vitesse de récupération dans les règles Carnage.'],
@@ -214,7 +214,7 @@ export const FACTIONS = [
     ['spined', 'Spécimen épineux', 140, 2, 5, 10, 4, 3, 2, 1, 'spécialiste', 'hyphae', 'brinepool', 'Verrouille une route et prolonge une flaque à sa mort.'],
     ['bulwark', 'Spécimen rempart', 185, 1, 4, 16, 6, 1, 0, 2, 'lourd !', 'charge', 'braced', 'Grosse pression de ligne sans capacité de porter.'],
     ['alpha', 'Alpha expérimental', 170, 1, 5, 13, 5, 3, 2, 1, 'leader', 'bellow', 'pack', 'Oriente la meute par sa présence dans les scénarios.'],
-  ], 'alpha red_runner red_runner red_drone red_drone red_drone red_drone red_drone red_drone red_drone', 'alpha bulwark red_runner spined red_warrior red_drone red_drone red_drone'),
+  ], 'red_warrior spined red_drone red_drone red_drone red_drone red_drone red_drone red_drone red_drone', 'alpha bulwark red_runner spined red_warrior red_drone red_drone red_drone'),
 ];
 // Stars de la bible : une au maximum par équipe, réservées aux Chroniques ; `pve` : scénario seulement.
 const L = (fac, look, name, cost, m, hp, f, a, t, ar, tag, acts, pas, role, x) => ({ key: fac + '_L' + look, look, name, cost, limit: 1, m, hp, f, a, t, ar, tag: ('star ' + tag).trim(), acts: acts.split(' '), pas, role, species: FACTIONS.find(x => x.id === fac).species, fac, nocarry: tag.includes('!'), star: true, ...x });
