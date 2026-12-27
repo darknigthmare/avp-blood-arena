@@ -168,18 +168,18 @@ function floor(stage, a, short) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;varying vec4 vC;uniform sampler2D uMir;uniform float uGloss,uWet,uTime,uRain,uKind;uniform vec3 uLine,uCA,uCB;uniform float uHX;uniform vec2 uZ;uniform vec4 uFL;uniform vec3 uFT;${NOISE}${SAMPLE}${CAUS}
       float ln(float d,float w){float a=fwidth(d);return smoothstep(w+a,w-a*.2,abs(d));}
       vec2 drip(vec2 p){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?.9:1.6)+float(k)*7.3,i=floor(q);float r=h21(i);vec2 c=fract(q)-.5-.28*vec2(h21(i+3.1)-.5,h21(i+9.7)-.5);float t=fract(uTime*1.1+r*13.),d=length(c);g+=normalize(c+1e-4)*sin((d-t*.45)*58.)*smoothstep(.07,0.,abs(d-t*.45))*(1.-t);}return g;}
-      vec2 fl;float pud,mark,mB;vec4 tx;`)
+      vec2 fl;float pud,mark,mB,alR;vec4 tx;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nvec2 P=vW.xz;float n=fbm(P*.35),n2=fbm(P*2.3);vec2 q=fract(P*.5);vec2 e=min(q,1.-q)*2.;float inF=step(abs(P.x),uHX)*step(abs(P.y),14.);
       vec3 Vw=normalize(cameraPosition-vW);vec2 pq=P*uFL.z,po=Vw.xz/max(Vw.y,.3)*.055*uFL.z;pq+=po*(texture(uMaps,vec3(pq,uFL.x)).b-1.);pq+=po*(texture(uMaps,vec3(pq,uFL.x)).b-1.)*.4;
       vec4 tA=texture(uMaps,vec3(pq,uFL.x)),tB=texture(uMaps,vec3(P*uFL.z*.83+.3,uFL.y));mB=smoothstep(.44,.6,fbm(P*.13+5.)+(tB.b-tA.b)*.28+.1*smoothstep(20.,30.,abs(P.x))-(uKind==3.?.14:0.));tx=mix(tA,tB,mB);
       float seam=max(ln(e.x,.018),ln(e.y,.018))*(.35+.65*uFL.w);vec3 base=mix(diffuseColor.rgb,uFT,mB*.75);float tile=h21(floor(P*.5));
       if(uKind==3.){base=mix(base,vec3(.16,.22,.07),smoothstep(.45,.7,n)*.6);base*=mix(vec3(1.),vec3(1.25,.9,.6),step(.62,tx.b)*h21(floor(pq*37.)));}else if(uKind==5.){base=mix(base,vec3(.5,.66,.78),smoothstep(.45,.2,tx.b)*.6);}
-      base*=.84+.1*tile+.3*(n-.4)+.16*(n2-.5);base*=(.5+.85*tx.b)*mix(.42,1.,tx.a);base*=1.-seam*.4*inF;mark=0.;float wear=.55+.45*smoothstep(.3,.6,n2);
+      base*=.84+.1*tile+.3*(n-.4)+.16*(n2-.5);vec4 al=mix(texture(uMaps,vec3(pq,uFL.x+12.)),texture(uMaps,vec3(P*uFL.z*.83+.3,uFL.y+12.)),mB);base*=mix(vec3(1.),al.rgb*2.,.85);alR=al.a*2.-1.;base*=(.5+.85*tx.b)*mix(.42,1.,tx.a);base*=1.-seam*.4*inF;mark=0.;float wear=.55+.45*smoothstep(.3,.6,n2);
       float bd=max(abs(P.x)-uHX,abs(P.y)-14.);mark=max(mark,ln(bd,.09)*wear);mark=max(mark,ln(P.x,.07)*step(abs(P.y),14.)*wear);mark=max(mark,ln(length(P)-4.,.07)*wear);
       vec3 pc=uLine;float gx=step(uHX-2.,abs(P.x))*inF*step(abs(P.y),4.);float st=smoothstep(.45,.5,abs(fract((P.x+P.y)*.5)-.5)*2.);vec3 gc=P.x<0.?uCA:uCB;base=mix(base,gc*.55,gx*(.35+.4*st)*wear);
       float zn=step(uZ.x,abs(P.x))*step(abs(P.x),uZ.y)*inF;base=mix(base,(P.x<0.?uCA:uCB)*.5,zn*.07);base=mix(base,pc*.8,mark*.85);
       pud=smoothstep(.5,.62,fbm(P*.22+8.)+.09*n2+(.5-tx.b)*.22)*uWet;base*=mix(1.,.55,uWet*(.5+.5*pud));diffuseColor.rgb=base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness-.2*n2+(.5-tx.b)*.5+(uKind==5.?-.4:0.)-uFL.w*.25*(1.-mB),.06,1.);roughnessFactor=mix(roughnessFactor,mix(.32,.04,pud),uWet);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness+alR*.3-.2*n2+(.5-tx.b)*.5+(uKind==5.?-.4:0.)-uFL.w*.25*(1.-mB),.06,1.);roughnessFactor=mix(roughnessFactor,mix(.32,.04,pud),uWet);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nfl=vec2(n2-fbm(P*2.3+vec2(.12,0.)),n2-fbm(P*2.3+vec2(0.,.12)))*(1.-pud)*1.6+(uRain>0.?drip(P)*.22*(.35+pud):vec2(0.));fl+=vec2(ln(e.x,.03)*sign(q.x-.5),ln(e.y,.03)*sign(q.y-.5))*.25*(1.-pud)*(uKind==3.||uKind==4.?0.:1.);fl*=.45;fl+=(tx.xy*2.-1.)*1.25*(1.-pud*.92);normal=normalize(normal+(viewMatrix*vec4(fl.x,0.,fl.y,0.)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gc*gx*(.25+.2*sin(uTime*2.+P.y))*st+pc*mark*.12;if(uCaus.w>.01){float cs=caustic(P*1.25,uTime*.8);totalEmissiveRadiance+=(diffuseColor.rgb+.05)*uCaus.rgb*uCaus.w*cs*4.*(.35+.65*max(pud,step(.5,uCaus.w)*.6));}`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{vec3 dn=fwidth(normal);material.roughness=min(1.,sqrt(material.roughness*material.roughness+min(.35,dot(dn,dn)*.7)));}')
@@ -298,7 +298,7 @@ export function buildArena(stage, a, colA, colB, short = false) {
   const G = new T.Group(), k = new Kit(), R = rnd(a.id.length * 77 + 5); k.glass = new Kit(); for (const o of runs(g)) obstacle(k, a, o, R); if (LV) decks(k, a);
   const m = new T.Mesh(k.done(), kitMat()); m.castShadow = m.receiveShadow = true; G.add(m); if (k.glass.g.length) { const v = new T.Mesh(k.glass.done(), glass()); v.renderOrder = 8; G.add(v); } const f = floor(stage, a, short); G.add(f); G.floor = f;
   crowd(stage, stadium(stage, a, G, short), [colA, colB, colA, colB], G); G.terrain = new Terrain(stage, a, G);
-  stage.noMirror = [f, stage.rain, stage.dust, ...G.cones];
+  stage.noMirror = [f, stage.rain, stage.dust, stage.splash, ...G.cones];
   /** LOD de la foule et effacement des tribunes situées entre la caméra et le terrain. */
   G.view = (c, cut = true) => { G.cones.forEach(q => { q.visible = !stage.q.fog; }); const p = c.position, d = [p.z, -p.z, p.x, -p.x], e = [16, 16, 27, 27]; G.side.forEach((g, i) => { g.visible = !(cut && d[i] > e[i]); for (const m of G.crowd[i]) if (m.lods) m.geometry = m.lods[Math.min(2, (d[i] > -14 ? 0 : d[i] > -34 ? 1 : 2) + (stage.q.id === 'low' ? 1 : 0))]; }); };
   G.sides = flip => { const [l, r] = flip ? [colB, colA] : [colA, colB]; stage.floorU.uCA.value.set(l); stage.floorU.uCB.value.set(r); G.gates[0].material.uniforms.uC.value.set(l); G.gates[1].material.uniforms.uC.value.set(r); }; G.sides(false);

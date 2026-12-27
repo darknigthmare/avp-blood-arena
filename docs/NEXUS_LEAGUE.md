@@ -38,6 +38,11 @@ HDR, MSAA, occlusion ambiante, rayons solaires, bloom, ombres, nuages volumétri
 
 - **Matières.** Douze matières sont calculées par la carte graphique au démarrage : béton, tôle larmée, coque, acier, roche, sable, sous-bois, glace, résine, écorce, glyphes et pavés. Chacune fournit une carte de normales, de hauteur et d'occlusion, projetée sur trois axes. Le sol de chaque arène en mélange deux, avec un relief de parallaxe.
 - **Lumière.** Ombres directionnelles douces, plus floues loin de l'objet qui les projette. Diffusion sous la peau, la résine et la chair. Liseré de Fresnel. Courbe ACES filmique. Le bloom vise surtout les surfaces émissives.
+- **Ciel physique.** Diffusion atmosphérique de Rayleigh, de Mie et de l'ozone, calculée dans une petite carte refaite quand le soleil bouge. Elle colore aussi les lointains. La nuit, l'orbite et la caverne gardent leur ciel propre.
+- **Albédo.** Douze cartes de teinte et de rugosité (rouille, mousse, feuilles, strates, givre) accompagnent les cartes de relief. En qualité Basse, seuls le sol et les personnages gardent leur albédo.
+- **Rayons.** Le soleil et la lune percent les nuages et les décors. Les projecteurs portent des ombres qui découpent la brume : deux en Élevée, quatre en Ultra, aucune en dessous.
+- **Projections.** Couronnes de gouttelettes sous la pluie, paquets de mer et embruns à Meridian, en plus du sang, de l'acide et des étincelles.
+- **Instanciation.** Public, semis du décor lointain et traces au sol sont dessinés par lots.
 - **Air et eau.** Brume volumétrique traversée par le soleil, quatre projecteurs et les éclairs de tir. Caustiques sur les surfaces des arènes humides. Réflexions planaires floutées selon la rugosité.
 - **Qualité basse.** Brume volumétrique coupée, matières à 256 pixels.
 
